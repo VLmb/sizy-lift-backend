@@ -10,3 +10,8 @@ VALUES ('14000000-0000-4000-8000-000000000100', '13000000-0000-4000-8000-0000000
 
 INSERT INTO sizylift.exercise_equipment (exercise_id, equipment_id)
 VALUES ('14000000-0000-4000-8000-000000000100', '12000000-0000-4000-8000-000000000006');
+
+INSERT INTO sizylift.exercise_catalog_version (version) VALUES ('2026.11.6');
+
+--rollback DELETE FROM sizylift.exercise_catalog_version WHERE version = '2026.11.6';
+--rollback DELETE FROM sizylift.exercise WHERE id = '14000000-0000-4000-8000-000000000100' AND user_id IS NULL;
