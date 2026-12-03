@@ -122,11 +122,14 @@ class ImportApiTest extends CoachWorkspaceApiSupport {
             var open = route.equals("GET /api/v2/coaching/invites/00000000-0000-4000-8000-000000000001/public");
             // Отзыв о Sizy можно оставить без входа: запрос без тела отклоняется по типу, а не по токену.
             var feedback = route.equals("POST /api/v1/feedback");
+            // Справочник нормативов публичный (docs/standards.md).
+            var standards = route.equals("GET /api/v1/standards/powerlifting");
             mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                             .request(org.springframework.http.HttpMethod.valueOf(parts[0]), parts[1])
                             .header("Origin", "https://pwa.test"))
                     .andExpect(open ? status().isNotFound()
-                            : feedback ? status().isUnsupportedMediaType() : status().isUnauthorized());
+                            : feedback ? status().isUnsupportedMediaType()
+                            : standards ? status().isOk() : status().isUnauthorized());
         }
         java.nio.file.Files.writeString(java.nio.file.Path.of("build/pwa-api-routes.json"),
                 json.writeValueAsString(inventory));
