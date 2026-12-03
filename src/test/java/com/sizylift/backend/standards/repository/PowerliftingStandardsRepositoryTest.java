@@ -63,9 +63,32 @@ class PowerliftingStandardsRepositoryTest {
         var federation = data.federations().getFirst();
         var broken = new PowerliftingStandards(data.version(), data.collectedAt(), List.of(federation), List.of(
                 new Table(federation.id(), Discipline.BENCH, Sex.MALE, Equipment.RAW, Doping.TESTED, List.of("ms", "kms"),
-                        List.of(new Row("74", List.of(kg("170")))))));
+                        List.of(new Row("74", List.of(kg("170")), List.of())))));
         assertThatThrownBy(() -> PowerliftingStandardsRepository.validated(broken))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("строке 74");
+    }
+
+    @Test
+    void marksOnlyTheSourceTyposFoundOn20261203() {
+        // Женщины без ДК, троеборье в экипировке, 75 кг: МС не выше или почти равен 67,5 кг в документах СПР и WEPF.
+        var marked = data.tables().stream().flatMap(t -> t.rows().stream().filter(r -> !r.doubtful().isEmpty())
+                .map(r -> String.join("/", t.federation(), t.equipment().code(), t.sex().code(), t.doping().code(),
+                        r.category(), String.join(",", r.doubtful())))).toList();
+        assertThat(marked).containsExactly(
+                "spr/single-ply/female/untested/75/ms", "spr/multi-ply/female/untested/75/ms",
+                "vrpf/single-ply/female/untested/75/ms", "vrpf/multi-ply/female/untested/75/ms");
+        var row = row(table("vrpf", Discipline.POWERLIFTING, Sex.FEMALE, Equipment.SINGLE_PLY, Doping.UNTESTED), "75");
+        assertThat(row.values().get(2)).isEqualByComparingTo("422.5");
+    }
+
+    @Test
+    void rejectsDoubtfulRankOutsideTheTable() {
+        var federation = data.federations().getFirst();
+        var broken = new PowerliftingStandards(data.version(), data.collectedAt(), List.of(federation), List.of(
+                new Table(federation.id(), Discipline.BENCH, Sex.MALE, Equipment.RAW, Doping.TESTED, List.of("ms", "kms"),
+                        List.of(new Row("74", List.of(kg("170"), kg("150")), List.of("pro"))))));
+        assertThatThrownBy(() -> PowerliftingStandardsRepository.validated(broken))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("под вопросом");
     }
 
     @Test

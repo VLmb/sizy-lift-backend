@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 /**
  * Разрядные нормативы по пауэрлифтингу (docs/standards.md). Справочник общий для всех и публичный:
  * федерации с редакцией и сроком действия и таблицы «федерация × дисциплина × пол × экипировка × допинг-контроль».
@@ -32,11 +34,17 @@ public record PowerliftingStandards(String version, LocalDate collectedAt, List<
         }
     }
 
-    /** {@code category} — весовая категория как в документе: «74», «67.5», «120+». Значения в килограммах. */
-    public record Row(String category, List<BigDecimal> values) {
+    /**
+     * {@code category} — весовая категория как в документе: «74», «67.5», «120+». Значения в килограммах.
+     * {@code doubtful} — коды разрядов, чьё значение в этой строке похоже на опечатку в документе федерации
+     * (выбивается из соседних категорий): значение оставлено как опубликовано, клиенты показывают его со сноской.
+     */
+    public record Row(String category, List<BigDecimal> values,
+                      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> doubtful) {
         public Row {
             // List.copyOf не принимает null, а пустая ячейка — законное значение.
             values = values == null ? List.of() : Collections.unmodifiableList(new ArrayList<>(values));
+            doubtful = doubtful == null ? List.of() : List.copyOf(doubtful);
         }
     }
 }

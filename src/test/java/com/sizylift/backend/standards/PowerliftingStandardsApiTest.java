@@ -27,9 +27,9 @@ class PowerliftingStandardsApiTest extends PostgresIntegrationTest {
     void anonymousReadsStandardsWithCodesAndCacheHeaders() throws Exception {
         mvc.perform(get(PATH))
                 .andExpect(status().isOk())
-                .andExpect(header().string(HttpHeaders.ETAG, "\"2026.12.1\""))
+                .andExpect(header().string(HttpHeaders.ETAG, "\"2026.12.2\""))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("public")))
-                .andExpect(jsonPath("$.version").value("2026.12.1"))
+                .andExpect(jsonPath("$.version").value("2026.12.2"))
                 .andExpect(jsonPath("$.federations[0].id").value("fpr"))
                 .andExpect(jsonPath("$.federations[0].validTo").value("2029-12-31"))
                 .andExpect(jsonPath("$.federations[1].validTo").doesNotExist())
@@ -38,12 +38,13 @@ class PowerliftingStandardsApiTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.tables[0].equipment").value("raw"))
                 .andExpect(jsonPath("$.tables[0].doping").value("tested"))
                 .andExpect(jsonPath("$.tables[0].rows[0].values[0]").doesNotExist())
+                .andExpect(jsonPath("$.tables[0].rows[0].doubtful").doesNotExist())
                 .andExpect(jsonPath("$.tables[0].rows[0].values[2]").value(340));
     }
 
     @Test
     void sameVersionAnswersNotModified() throws Exception {
-        mvc.perform(get(PATH).header(HttpHeaders.IF_NONE_MATCH, "\"2026.12.1\""))
+        mvc.perform(get(PATH).header(HttpHeaders.IF_NONE_MATCH, "\"2026.12.2\""))
                 .andExpect(status().isNotModified());
     }
 

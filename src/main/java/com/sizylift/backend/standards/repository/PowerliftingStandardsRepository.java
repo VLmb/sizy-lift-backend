@@ -39,7 +39,10 @@ public class PowerliftingStandardsRepository {
         }
     }
 
-    /** Каждая таблица ссылается на известную федерацию, не повторяется и в каждой строке столько значений, сколько разрядов. */
+    /**
+     * Каждая таблица ссылается на известную федерацию, не повторяется, в каждой строке столько значений, сколько
+     * разрядов, а под вопросом — только разряды этой таблицы.
+     */
     static PowerliftingStandards validated(PowerliftingStandards data) {
         Set<String> federations = data.federations().stream()
                 .map(PowerliftingStandards.Federation::id).collect(Collectors.toUnmodifiableSet());
@@ -49,8 +52,12 @@ public class PowerliftingStandardsRepository {
             require(federations.contains(table.federation()), "неизвестная федерация: " + key);
             require(keys.add(key), "таблица повторяется: " + key);
             require(!table.ranks().isEmpty() && !table.rows().isEmpty(), "пустая таблица: " + key);
-            table.rows().forEach(row -> require(row.values().size() == table.ranks().size(),
-                    "в строке " + row.category() + " не столько значений, сколько разрядов: " + key));
+            table.rows().forEach(row -> {
+                require(row.values().size() == table.ranks().size(),
+                        "в строке " + row.category() + " не столько значений, сколько разрядов: " + key);
+                require(table.ranks().containsAll(row.doubtful()),
+                        "в строке " + row.category() + " под вопросом разряд, которого нет в таблице: " + key);
+            });
         }
         return data;
     }
