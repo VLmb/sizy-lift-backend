@@ -93,6 +93,13 @@ Feature `voice`: Deepgram распознаёт диктовку, DeepSeek пер
 и нормализует значения. Детерминированный разбор `voice.parser` доступен как устаревший режим.
 Звук и текст не хранятся. Функция выключена по умолчанию. Контракт — [voice.md](voice.md), отладка — [voice-debug.md](voice-debug.md), решение — [ADR-0013](adr/0013-voice-workout-input.md).
 
+## Нормативы
+
+Feature `standards`: справочник разрядных нормативов по пауэрлифтингу (ФПР, СПР, ВРПФ) — JSON-ресурс
+`standards/powerlifting-standards.v1.json`, проверяется при старте и отдаётся публично
+`GET /api/v1/standards/powerlifting` с ETag. Без базы данных. Тот же файл встроен в приложение. Подробности —
+[standards.md](standards.md).
+
 ## Конфигурация и развёртывание
 
 Настройки разделены на профили Spring `dev` и `prod` (YAML). Production работает на
