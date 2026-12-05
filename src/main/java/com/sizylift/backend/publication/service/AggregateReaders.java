@@ -1,5 +1,6 @@
 package com.sizylift.backend.publication.service;
 
+import com.sizylift.backend.publication.dto.payload.AchievementPayloadV1;
 import com.sizylift.backend.publication.dto.payload.AthleteProfilePayloadV1;
 import com.sizylift.backend.publication.dto.payload.ContraindicationPayloadV1;
 import com.sizylift.backend.publication.dto.payload.ExercisePayloadV1;
@@ -11,6 +12,7 @@ import com.sizylift.backend.publication.dto.payload.StandaloneWorkoutPayloadV1;
 import com.sizylift.backend.publication.dto.payload.WorkoutCommentPayloadV1;
 import com.sizylift.backend.publication.dto.payload.WorkoutPayloadV1;
 import com.sizylift.backend.publication.dto.payload.WorkoutReschedulePayloadV1;
+import com.sizylift.backend.publication.repository.AchievementRepository;
 import com.sizylift.backend.publication.repository.AthleteDataRepository;
 import com.sizylift.backend.publication.repository.BetweenDataRepository;
 import com.sizylift.backend.publication.repository.ProgramDataRepository;
@@ -62,6 +64,11 @@ class AggregateReaders {
     @Bean
     AggregateReader<ContraindicationPayloadV1> contraindicationReader(AthleteDataRepository athlete) {
         return new AggregateReader<>(AggregateType.CONTRAINDICATION, athlete::findContraindication);
+    }
+
+    @Bean
+    AggregateReader<AchievementPayloadV1> achievementReader(AchievementRepository achievements) {
+        return new AggregateReader<>(AggregateType.ACHIEVEMENT, achievements::find);
     }
 
     @Bean

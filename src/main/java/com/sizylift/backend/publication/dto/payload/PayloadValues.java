@@ -15,6 +15,15 @@ final class PayloadValues {
     static final String WORKOUT_QUALITY = "bad|okay|great";
     static final String SET_COMPLETION = "pending|completed|skipped";
     static final String RECORD_TYPE = "maximum_weight|estimated_one_rep_max";
+    /** Медали (docs/sync.md, «Медали»): коды федераций из справочника нормативов. */
+    static final String FEDERATION = "[a-z]{2,16}";
+    static final String DISCIPLINE = "powerlifting|squat|bench|deadlift";
+    static final String ACHIEVEMENT_SOURCE = "fact|e1rm";
+    static final String ACHIEVEMENT_RANK = "3|2|1|kms|ms|msmk|elite|pro";
+    static final String ACHIEVEMENT_ORIGIN = "auto|manual";
+    static final String STANDARDS_SEX = "male|female";
+    static final String EQUIPMENT = "raw|wraps|single-ply|multi-ply";
+    static final String DOPING = "tested|untested";
 
     static final int SHORT_TEXT = 200;
     static final int LONG_TEXT = 4000;

@@ -1,0 +1,20 @@
+{
+  "federation": "vrpf",
+  "discipline": "bench",
+  "source": "fact",
+  "rank": "ms",
+  "origin": "auto",
+  "achievedOn": "2026-12-03",
+  "valueGrams": 160000,
+  "standardGrams": 145000,
+  "bodyWeightGrams": 82500,
+  "weightClass": "82.5",
+  "sex": "male",
+  "equipment": "raw",
+  "doping": "tested",
+  "workoutId": "1c000000-0000-4000-8000-000000000001",
+  "place": null,
+  "revokedAt": null,
+  "createdAt": "2026-12-03T18:00:00.000Z",
+  "updatedAt": "2026-12-03T18:00:00.000Z"
+}

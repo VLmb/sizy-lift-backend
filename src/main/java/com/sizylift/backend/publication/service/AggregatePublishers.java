@@ -2,6 +2,7 @@ package com.sizylift.backend.publication.service;
 
 import java.util.UUID;
 
+import com.sizylift.backend.publication.dto.payload.AchievementPayloadV1;
 import com.sizylift.backend.publication.dto.payload.AthleteProfilePayloadV1;
 import com.sizylift.backend.publication.dto.payload.ContraindicationPayloadV1;
 import com.sizylift.backend.publication.dto.payload.ExercisePayloadV1;
@@ -13,6 +14,7 @@ import com.sizylift.backend.publication.dto.payload.StandaloneWorkoutPayloadV1;
 import com.sizylift.backend.publication.dto.payload.WorkoutCommentPayloadV1;
 import com.sizylift.backend.publication.dto.payload.WorkoutPayloadV1;
 import com.sizylift.backend.publication.dto.payload.WorkoutReschedulePayloadV1;
+import com.sizylift.backend.publication.repository.AchievementRepository;
 import com.sizylift.backend.publication.repository.AthleteDataRepository;
 import com.sizylift.backend.publication.repository.BetweenDataRepository;
 import com.sizylift.backend.publication.repository.OneRepMaxHistoryRepository;
@@ -82,6 +84,12 @@ class AggregatePublishers {
     AggregatePublisher<ContraindicationPayloadV1> contraindicationPublisher(AthleteDataRepository athlete) {
         return new AggregatePublisher<>(AggregateType.CONTRAINDICATION, ContraindicationPayloadV1.class,
                 athlete::insertContraindication, athlete::deleteContraindication);
+    }
+
+    @Bean
+    AggregatePublisher<AchievementPayloadV1> achievementPublisher(AchievementRepository achievements) {
+        return new AggregatePublisher<>(AggregateType.ACHIEVEMENT, AchievementPayloadV1.class,
+                achievements::insert, achievements::delete);
     }
 
     @Bean
