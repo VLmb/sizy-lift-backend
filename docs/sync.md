@@ -21,7 +21,7 @@
 
 | Поле | Смысл |
 | --- | --- |
-| `type`, `id`, `schemaVersion`, `deleted`, `payload` | как в v1: те же типы агрегатов и те же payload v1, плюс `workout_reschedule`, `workout_comment` ([coaching.md](coaching.md)) и `standalone_workout` (разовая тренировка, ниже) |
+| `type`, `id`, `schemaVersion`, `deleted`, `payload` | как в v1: те же типы агрегатов и те же payload v1, плюс `workout_reschedule`, `workout_comment` ([coaching.md](coaching.md)), `standalone_workout` (разовая тренировка, ниже) и `achievement` (медаль за норматив, ниже) |
 | `ownerId` | только при записи чужих данных: тренер пишет программу подопечного. Права — `AccessPolicy` ([coaching.md](coaching.md)), без права — `rejected: forbidden` |
 | `baseRevision` | ревизия, от которой клиент правил; `0` — новый агрегат |
 | `changedAt` | время последней локальной правки по часам клиента |
@@ -142,6 +142,27 @@ ADR-0011. Плановая тренировка без программы; id а
 - Подопечный переносит разовую тренера `workout_reschedule` с `programId: null`; перенос на её дату — снятие
   переноса. Смена даты автором и удаление разовой снимают перенос.
 - Публикация v1 этот тип не принимает (`unsupported_type`).
+
+## Медали `achievement`
+
+Медаль за разрядный норматив (приложение: UX-спецификация §15.5). Агрегат свой у каждой медали: id — uuid
+(у автоматической выводится из федерации, дисциплины, источника, разряда и тренировки, чтобы два устройства
+не задвоили её).
+
+```json
+{ "federation": "vrpf", "discipline": "bench", "source": "fact", "rank": "ms", "origin": "auto",
+  "achievedOn": "2026-12-03", "valueGrams": 160000, "standardGrams": 145000, "bodyWeightGrams": 82500,
+  "weightClass": "82.5", "sex": "male", "equipment": "raw", "doping": "tested",
+  "workoutId": "…", "place": null, "revokedAt": null,
+  "createdAt": "2026-12-03T18:00:00Z", "updatedAt": "2026-12-03T18:00:00Z" }
+```
+
+- `source`: `fact` — вес подхода, `e1rm` — расчётный максимум; `origin`: `auto` — дала тренировка
+  (`workoutId` обязателен), `manual` — спортсмен присвоил сам (`place` — где, до 200 символов).
+- `rank`: `3`, `2`, `1`, `kms`, `ms`, `msmk`, `elite`, `pro`; юношеских разрядов нет.
+- Норматив, категория и вес тела — на момент получения. `revokedAt` — медаль отменена, запись остаётся.
+- Хранится в `achievement`. Только владельцу: тренер медали не видит и не получает в ленте
+  (не входит в `COACH_VISIBLE`). Публикация v1 тип не принимает (`unsupported_type`).
 
 ## Совместимость с публикацией v1
 
