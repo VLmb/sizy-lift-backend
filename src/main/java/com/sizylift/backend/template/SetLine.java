@@ -34,7 +34,8 @@ public final class SetLine {
     private static final String EMPTY_BAR_NOTE = "пустой гриф";
     private static final Pattern EMPTY_BAR = Pattern.compile("пустой гриф|(?:с )?пустым грифом",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-    private static final Pattern KG = Pattern.compile("^" + NUMBER + "\\s*(?:кг)?$");
+    /** «+38 кг» — так таблицы пишут дополнительный вес; знак ничего не меняет. */
+    private static final Pattern KG = Pattern.compile("^\\+?\\s*" + NUMBER + "\\s*(?:кг)?$");
     private static final Pattern PERCENT = Pattern.compile("^" + NUMBER + "\\s*%?$");
     private static final Pattern PLAIN = Pattern.compile("^" + NUMBER + "$");
     private static final Pattern RANGE = Pattern.compile("^" + NUMBER + "(?:\\s*[-–—]\\s*" + NUMBER + ")?$");
