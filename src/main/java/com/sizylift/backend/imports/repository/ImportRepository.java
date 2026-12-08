@@ -90,7 +90,7 @@ public class ImportRepository {
             WHERE id=? AND lease_token=? AND status='processing' AND expires_at > ?
             """;
     private static final String OUTLINE = """
-            UPDATE sizylift.import_session SET outline=?::jsonb
+            UPDATE sizylift.import_session SET outline=?::jsonb,start_date=COALESCE(?::date,start_date)
             WHERE id=? AND lease_token=? AND status='processing' AND expires_at > ?
             """;
     private static final String PARTIAL = """
@@ -217,8 +217,9 @@ public class ImportRepository {
     public void retry(ImportSession session, Instant next, Instant now, String repairHint) {
         jdbc.update(RETRY, stamp(next), repairHint, session.id(), session.leaseToken(), stamp(now));
     }
-    public boolean outline(ImportSession session, ImportPlan plan, Instant now) {
-        return jdbc.update(OUTLINE, json.writeValueAsString(plan), session.id(), session.leaseToken(), stamp(now)) == 1;
+    /** Каркас. {@code startDate} — дата старта из источника (его даты или «старт=»); null — остаётся выбранная. */
+    public boolean outline(ImportSession session, ImportPlan plan, java.time.LocalDate startDate, Instant now) {
+        return jdbc.update(OUTLINE, json.writeValueAsString(plan), startDate, session.id(), session.leaseToken(), stamp(now)) == 1;
     }
     public boolean progress(ImportSession session, Progress progress, Instant now) {
         return jdbc.update(PROGRESS, json.writeValueAsString(progress), session.id(), session.leaseToken(), stamp(now)) == 1;

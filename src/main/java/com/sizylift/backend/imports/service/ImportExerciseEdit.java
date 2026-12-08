@@ -59,14 +59,16 @@ final class ImportExerciseEdit {
                                         new Block(block.key(), block.blockType(), block.groupLabel(), block.title(),
                                                 block.description(), mapMatching(block.exercises(),
                                                         exercise -> exercise.key().equals(edit.exerciseKey()),
-                                                        ignored -> updated))).toList())))).toList())).toList();
+                                                        ignored -> updated))).toList(), day.label())),
+                        week.startOffset(), week.endOffset())).toList())).toList();
         if (!resolutionKey.equals(original.resolutionKey()) && exercises(cycles, null).stream()
                 .noneMatch(exercise -> exercise.resolutionKey().equals(original.resolutionKey()))) {
             resolutions.removeIf(resolution -> resolution.key().equals(original.resolutionKey()));
             decisions.remove(original.resolutionKey());
         }
         return new ImportDraftV1(output.schemaVersion(), output.needsClarification(), output.clarificationMessage(),
-                new Draft(draft.name(), draft.description(), cycles), resolutions, output.plan(), output.warnings(), output.rules());
+                new Draft(draft.name(), draft.description(), cycles), resolutions, output.plan(), output.warnings(), output.rules(),
+                output.schedule());
     }
 
     private static List<Exercise> exercises(List<Cycle> cycles, String workoutKey) {

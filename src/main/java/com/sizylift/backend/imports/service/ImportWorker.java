@@ -145,7 +145,9 @@ public class ImportWorker {
                         return;
                     }
                     match(session, ImportPrompt.match(catalog.prompt()), base, assembly, publisher);
-                    if (!sessions.outline(session, assembly.outline(), clock.instant())) return;
+                    // Даты источника задают старт программы: дни считаются от первой даты, а не от выбранного дня.
+                    // Позже пользователь может сдвинуть старт — тогда вся программа переедет вместе с ним.
+                    if (!sessions.outline(session, assembly.outline(), assembly.sourceStart().orElse(null), clock.instant())) return;
                 }
             }
             if (assembly.question() == null) {
