@@ -19,6 +19,11 @@ public sealed interface ProgramLine {
     /** Правило чтения источника из каркаса: части программы разбираются отдельно и следуют одним правилам. */
     record Rule(String text) implements ProgramLine { }
     record Program(String name, String description) implements ProgramLine { }
+    /** «График: 2 через 1 | старт=07.12.2026» — как тренировки ложатся на календарь ({@link Schedule}). */
+    record ScheduleLine(String template, String start) implements ProgramLine {
+        /** Тело строки, как его хранят каркас и черновик. */
+        public String text() { return start.isEmpty() ? template : template + " | старт=" + start; }
+    }
     record Section(Kind kind) implements ProgramLine {
         public enum Kind { EXERCISES, PLAN, WORKOUTS }
     }
@@ -44,7 +49,7 @@ public sealed interface ProgramLine {
     Pattern WEEKS = Pattern.compile("^(\\d{1,3})(?:\\s*[-–]\\s*(\\d{1,3}))?$");
     Pattern NUMBER = Pattern.compile("^\\d{1,3}$");
     Pattern KEY = Pattern.compile("^([а-яёa-z_]+)\\s*=\\s*(.*)$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-    Set<String> KEYS = Set.of("описание", "тип", "или", "цикл", "название", "дни", "как", "заметка");
+    Set<String> KEYS = Set.of("описание", "тип", "или", "цикл", "название", "дни", "как", "заметка", "старт");
     String MARK_NEW = "новое";
     Set<String> END_BLOCK = Set.of("", "-", "—", "–", "конец", "нет");
 
@@ -61,6 +66,7 @@ public sealed interface ProgramLine {
             case "вопрос" -> rest.isEmpty() ? new Unknown(text) : new Question(rest);
             case "правило" -> rest.isEmpty() ? new Unknown(text) : new Rule(rest);
             case "программа" -> program(rest);
+            case "график", "расписание" -> schedule(rest, text);
             case "упражнения" -> new Section(Section.Kind.EXERCISES);
             case "план" -> new Section(Section.Kind.PLAN);
             case "тренировки" -> new Section(Section.Kind.WORKOUTS);
@@ -77,6 +83,12 @@ public sealed interface ProgramLine {
     private static ProgramLine program(String rest) {
         var parts = Parts.of(rest);
         return new Program(parts.head(), parts.value("описание"));
+    }
+
+    private static ProgramLine schedule(String rest, String text) {
+        var parts = Parts.of(rest);
+        if (parts.head().isEmpty() && parts.value("старт").isEmpty()) return new Unknown(text);
+        return new ScheduleLine(parts.head(), parts.value("старт"));
     }
 
     private static ProgramLine exercise(String rest) {

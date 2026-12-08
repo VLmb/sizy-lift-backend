@@ -129,8 +129,8 @@ public final class ModelInputRenderer {
     private static void task(StringBuilder text, Task task) {
         text.append("ЗАДАЧА\n");
         switch (task.kind()) {
-            case UNDERSTAND -> text.append("Пойми, как устроен источник, и ответь строками «Программа», «Правило», «Упражнения» ")
-                    .append("и «План» — или одной строкой «Вопрос:». Подходы не расписывай.\n");
+            case UNDERSTAND -> text.append("Пойми, как устроен источник, и ответь строками «Программа», «График», «Правило», ")
+                    .append("«Упражнения» и «План» — или одной строкой «Вопрос:». Подходы не расписывай.\n");
             case MATCH -> {
                 text.append("Сопоставь с каталогом каждое название из списка:\n");
                 for (var exercise : task.exercises()) text.append("- ").append(escape(exercise)).append('\n');

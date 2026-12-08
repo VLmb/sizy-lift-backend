@@ -96,9 +96,8 @@ public class ProgramDraftCompiler {
     private ProgramPayloadV1.Week week(Compilation context, ImportDraftV1.Week source, int position) {
         var workouts = new ArrayList<ProgramPayloadV1.PlannedWorkout>();
         for (var day : source.workouts()) workouts.add(day(context, day, workouts.size()));
-        var start = context.startDate().plusDays((long) (source.number() - 1) * DAYS_PER_WEEK);
         return new ProgramPayloadV1.Week(id(context.id(), source.key()), source.number(), nullable(source.name()),
-                start, start.plusDays(DAYS_PER_WEEK - 1), position, workouts);
+                context.startDate().plusDays(source.start()), context.startDate().plusDays(source.end()), position, workouts);
     }
 
     private ProgramPayloadV1.PlannedWorkout day(Compilation context, ImportDraftV1.Day source, int position) {

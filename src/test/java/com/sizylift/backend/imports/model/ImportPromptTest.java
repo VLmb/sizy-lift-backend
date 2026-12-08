@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ImportPromptTest {
     private static final Pattern KEY_IN_TEXT = Pattern.compile("([А-Яа-яЁёA-Za-z_]+)=");
     /** Ключи строк структуры: программа, упражнения, недели, дни, блоки. Ключи подходов — в словаре. */
-    private static final Set<String> STRUCTURE = Set.of("описание", "тип", "или", "цикл", "название", "дни", "как", "заметка");
+    private static final Set<String> STRUCTURE = Set.of("описание", "тип", "или", "цикл", "название", "дни", "как", "заметка", "старт");
     private static final LocalDate MONDAY = LocalDate.of(2026, 11, 9);
 
     @Test
@@ -252,6 +252,95 @@ class ImportPromptTest {
         var defaultRir = secondDay.get(1).exercises().getFirst().sets().getFirst();
         assertThat(List.of(explicitRpe.rir(), explicitRpe.rpe())).containsExactly("", "9");
         assertThat(List.of(defaultRir.restSeconds(), defaultRir.rir(), defaultRir.rpe())).containsExactly("", "2-3", "7.5");
+    }
+
+    /** План с датами (как декабрьский A, B, отдых, C, D, отдых): дни — на даты, старт программы — первая дата. */
+    @Test
+    void datedPlanBindsWorkoutsToDatesAndSurvivesARestart() {
+        var assembly = assembly();
+        var cursor = assembly.cursor(null);
+        for (var line : """
+                Программа: Декабрь | описание=4 тренировки за 6 дней.
+                График: даты
+                Упражнения:
+                - Присед → Присед со штангой | тип=вес_повторы
+                План:
+                Неделя: 1 | цикл=Ц1 | дни=07.12.2026,08.12.2026,10.12.2026,11.12.2026
+                Неделя: 2 | цикл=Ц2 | дни=13.12.2026,14.12.2026,16.12.2026,17.12.2026
+                Тренировки:
+                Неделя: 1
+                День: 07.12.2026 | название=A · Присед
+                Упражнение: Присед
+                Подход: кол=1 | повт=5 | вес=132.5 кг
+                День: 08.12.2026 | название=B
+                Упражнение: Присед
+                Подход: кол=3 | повт=6
+                День: 3 | название=C
+                Упражнение: Присед
+                Подход: кол=3 | повт=5
+                День: 4 | название=D
+                Упражнение: Присед
+                Подход: кол=4 | повт=6""".split("\n")) cursor.line(line);
+        cursor.end(false);
+        assertThat(assembly.sourceStart()).contains(LocalDate.of(2026, 12, 7));
+        var draft = assembly.snapshot(false);
+        assertThat(draft.schedule()).isEqualTo("даты");
+        var week1 = draft.programDraft().cycles().getFirst().weeks().getFirst();
+        assertThat(week1.workouts()).extracting(ImportDraftV1.Day::dayOffset).containsExactly(0, 1, 3, 4);
+        assertThat(week1.workouts()).extracting(ImportDraftV1.Day::label).containsExactly(
+                "07.12.2026", "08.12.2026", "10.12.2026", "11.12.2026");
+        assertThat(List.of(week1.startOffset(), week1.endOffset())).containsExactly(0, 5);
+
+        // Перезапуск: каркас и готовая неделя 1 восстанавливаются, неделя 2 дописывается. Старт уже — первая дата.
+        var restored = new ImportAssembly(new ExerciseResolver(VoiceTestCatalog.system(),
+                List.of(new SourceItem("sheet:1!C6", "Присед соревновательный"))), LocalDate.of(2026, 12, 7), ImportLanguage.RUSSIAN);
+        restored.restore(assembly.outline(), draft);
+        var part = restored.cursor(java.util.Set.of(2));
+        for (var line : """
+                Тренировки:
+                Неделя: 2
+                День: 13.12.2026 | название=A
+                Упражнение: Присед
+                Подход: кол=1 | повт=5
+                День: 14.12.2026 | название=B
+                Упражнение: Присед
+                Подход: кол=1 | повт=5""".split("\n")) part.line(line);
+        part.end(false);
+        var weeks = restored.snapshot(true).programDraft().cycles();
+        assertThat(weeks.getFirst().weeks().getFirst().workouts()).extracting(ImportDraftV1.Day::dayOffset).containsExactly(0, 1, 3, 4);
+        var week2 = weeks.get(1).weeks().getFirst();
+        assertThat(week2.workouts()).extracting(ImportDraftV1.Day::dayOffset).containsExactly(6, 7);
+        assertThat(List.of(week2.startOffset(), week2.endOffset())).containsExactly(6, 11);
+    }
+
+    @Test
+    void rotationContinuesThroughRepeatedWeeks() {
+        var draft = parse("""
+                Программа: Тест
+                График: 2 через 1
+                Упражнения:
+                - Присед → Присед со штангой | тип=вес_повторы
+                План:
+                Неделя: 1 | дни=A,B,C,D
+                Неделя: 2-3 | как=1
+                Тренировки:
+                Неделя: 1
+                День: A
+                Упражнение: Присед
+                Подход: кол=3 | повт=5
+                День: B
+                Упражнение: Присед
+                Подход: кол=3 | повт=5
+                День: C
+                Упражнение: Присед
+                Подход: кол=3 | повт=5
+                День: D
+                Упражнение: Присед
+                Подход: кол=3 | повт=5
+                """).snapshot(true);
+        var week3 = draft.programDraft().cycles().getFirst().weeks().get(2);
+        assertThat(week3.workouts()).extracting(ImportDraftV1.Day::dayOffset).containsExactly(12, 13, 15, 16);
+        assertThat(List.of(week3.startOffset(), week3.endOffset())).containsExactly(12, 17);
     }
 
     @Test

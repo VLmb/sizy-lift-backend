@@ -69,6 +69,8 @@ public final class ImportAssembly {
     private static final int MAX_RULES = 20;
     private String name = "";
     private String description = "";
+    /** Тело строки «График:» каркаса: шаблон и «старт=». */
+    private String schedule = "";
     private String question;
     private boolean planComplete;
     private long changes;
@@ -95,10 +97,15 @@ public final class ImportAssembly {
         final int number;
         final List<DayState> days = new ArrayList<>();
         String status = ACTIVE;
+        /** Начало недели из черновика, сохранённого до меток дней; иначе неделю ставит {@link DayPlacement}. */
+        Integer fixedStart;
         WeekState(int number) { this.number = number; }
     }
 
-    /** {@code offset} — день, восстановленный из сохранённого черновика; иначе его считает {@link DayPlacement}. */
+    /**
+     * {@code offset} — день от старта программы из черновика, сохранённого до меток дней; иначе день по метке
+     * ставит {@link DayPlacement}.
+     */
     private record DayState(String label, String name, Integer offset, List<BlockState> blocks) { }
 
     private record BlockState(String type, String label, String title, String note, List<ItemState> items) { }
@@ -147,7 +154,7 @@ public final class ImportAssembly {
     public synchronized ImportPlan outline() {
         var list = plan.values().stream().map(w -> new ImportPlan.Week(w.number, w.cycle, w.name, w.days.size(), w.days, w.copyOf)).toList();
         return new ImportPlan(name, description, exercises.values().stream().map(e -> e.resolved().resolution()).toList(), list,
-                List.copyOf(rules));
+                List.copyOf(rules), schedule);
     }
 
     /**
@@ -158,6 +165,7 @@ public final class ImportAssembly {
         name = outline.name();
         description = outline.description();
         rules.addAll(outline.rules());
+        schedule = outline.schedule();
         for (var week : outline.weeks()) {
             var planned = new PlanWeek(week.week());
             planned.cycle = week.cycle();
@@ -197,9 +205,9 @@ public final class ImportAssembly {
                 }
                 blocks.add(new BlockState(block.blockType(), block.groupLabel(), block.title(), block.description(), items));
             }
-            int offset = day.dayOffset() - (week.number() - 1) * DayPlacement.DAYS_PER_WEEK;
-            state.days.add(new DayState("", day.title(), offset, blocks));
+            state.days.add(new DayState(day.label(), day.title(), day.label().isEmpty() ? day.dayOffset() : null, blocks));
         }
+        if (state.days.stream().allMatch(day -> day.label().isEmpty())) state.fixedStart = week.start();
         return state;
     }
 
@@ -254,6 +262,9 @@ public final class ImportAssembly {
                         name = limit(p.name(), NAME_CHARS);
                         description = limit(p.description(), NOTE_CHARS);
                     }
+                }
+                case ProgramLine.ScheduleLine g -> {
+                    if (allowed == null) schedule = limit(g.text(), NAME_CHARS);
                 }
                 case ProgramLine.Section s -> section(s.kind());
                 case ProgramLine.Rule r -> {
@@ -494,6 +505,7 @@ public final class ImportAssembly {
         }
         var numbers = new TreeSet<Integer>(plan.keySet());
         numbers.addAll(weeks.keySet());
+        var placement = placement();
         var cycles = new ArrayList<ImportDraftV1.Cycle>();
         String cycleName = null;
         List<ImportDraftV1.Week> current = null;
@@ -508,12 +520,68 @@ public final class ImportAssembly {
                 current = new ArrayList<>();
                 cycles.add(new ImportDraftV1.Cycle("c" + (cycles.size() + 1), cycle, current));
             }
-            current.add(week(number, planned == null ? "" : planned.name, content, used));
+            current.add(week(number, planned == null ? "" : planned.name, content, used, placement));
         }
         var resolutions = exercises.values().stream().map(e -> e.resolved().resolution())
                 .filter(r -> !complete || used.contains(r.key())).toList();
         return new ImportDraftV1(1, false, "", new ImportDraftV1.Draft(name, description, cycles), resolutions,
-                planned(), List.copyOf(warnings), List.copyOf(rules));
+                planned(), List.copyOf(warnings), List.copyOf(rules), schedule);
+    }
+
+    /**
+     * Дата старта, которую задаёт источник: самая ранняя дата тренировки или «старт=» графика. Пусто — дни
+     * считаются от даты, выбранной пользователем.
+     */
+    public synchronized java.util.Optional<LocalDate> sourceStart() {
+        return placement().layout().sourceStart();
+    }
+
+    private record Placement(DayPlacement.Layout layout, Map<Integer, List<String>> labels) { }
+
+    /**
+     * Дни всех недель программы на календаре. Неразобранная неделя ставится по дням каркаса, разобранная — по своим
+     * дням; день без даты и дня недели берёт метку каркаса на том же месте («День: 1» при «дни=07.12.2026,…»).
+     * Пока неделя разбирается, недостающие дни каркаса держат её длину: следующие недели не сдвигаются.
+     */
+    private Placement placement() {
+        var numbers = new TreeSet<Integer>(plan.keySet());
+        numbers.addAll(weeks.keySet());
+        var input = new ArrayList<DayPlacement.WeekDays>();
+        var labels = new LinkedHashMap<Integer, List<String>>();
+        for (var number : numbers) {
+            var planned = plan.get(number);
+            var plannedDays = planned == null ? List.<String>of() : planned.days;
+            var content = content(number, number, 0);
+            if (content == null || content.days.isEmpty() && !DONE.equals(content.status)) {
+                var source = planned == null || planned.copyOf == null || !plannedDays.isEmpty() ? null : plan.get(planned.copyOf);
+                input.add(source == null ? new DayPlacement.WeekDays(number, plannedDays)
+                        : new DayPlacement.WeekDays(number, source.days, null, null, planned.copyOf));
+                continue;
+            }
+            var own = weeks.get(number) == content;
+            // Повтор недели берёт её дни, если в каркасе у него нет своих дней по числу тренировок.
+            boolean copied = !own && plannedDays.size() != content.days.size();
+            var list = new ArrayList<String>();
+            var fixed = new ArrayList<Integer>();
+            for (int i = 0; i < content.days.size(); i++) {
+                var day = content.days.get(i);
+                var plannedLabel = i < plannedDays.size() ? plannedDays.get(i) : null;
+                var label = !own && !copied ? plannedLabel
+                        : own && DayPlacement.anchors(plannedLabel) && !DayPlacement.anchors(day.label()) ? plannedLabel : day.label();
+                list.add(label);
+                fixed.add(label.isEmpty() ? day.offset() : null);
+            }
+            labels.put(number, List.copyOf(list));
+            if (!DONE.equals(content.status)) {
+                for (int i = content.days.size(); i < plannedDays.size(); i++) {
+                    list.add(plannedDays.get(i));
+                    fixed.add(null);
+                }
+            }
+            input.add(new DayPlacement.WeekDays(number, list, fixed, own ? content.fixedStart : null,
+                    copied ? planned.copyOf : null));
+        }
+        return new Placement(DayPlacement.place(input, Schedule.parse(schedule), startDate), labels);
     }
 
     private List<PlannedWeek> planned() {
@@ -540,15 +608,15 @@ public final class ImportAssembly {
         return source == null || !DONE.equals(source.status) ? null : source;
     }
 
-    private ImportDraftV1.Week week(int number, String title, WeekState state, Set<String> used) {
+    private ImportDraftV1.Week week(int number, String title, WeekState state, Set<String> used, Placement placement) {
         var weekKey = "w" + number;
-        var labels = state.days.stream().map(DayState::label).toList();
-        var offsets = DayPlacement.offsets(labels, startDate);
+        var placed = placement.layout().weeks().get(number);
+        var labels = placement.labels().getOrDefault(number, List.of());
         var days = new ArrayList<ImportDraftV1.Day>();
         for (int d = 0; d < state.days.size(); d++) {
             var day = state.days.get(d);
             var dayKey = weekKey + "d" + (d + 1);
-            int offset = day.offset() != null ? day.offset() : offsets.get(d);
+            int offset = placed.offsets().get(d);
             var blocks = new ArrayList<ImportDraftV1.Block>();
             var sourceBlocks = restoreSupersets(day.blocks());
             for (int b = 0; b < sourceBlocks.size(); b++) {
@@ -562,9 +630,9 @@ public final class ImportAssembly {
                 }
                 blocks.add(new ImportDraftV1.Block(blockKey, block.type(), block.label(), block.title(), block.note(), items));
             }
-            days.add(new ImportDraftV1.Day(dayKey, day.name(), (number - 1) * DayPlacement.DAYS_PER_WEEK + offset, blocks));
+            days.add(new ImportDraftV1.Day(dayKey, day.name(), offset, blocks, d < labels.size() ? labels.get(d) : day.label()));
         }
-        return new ImportDraftV1.Week(weekKey, number, title, days);
+        return new ImportDraftV1.Week(weekKey, number, title, days, placed.start(), placed.end());
     }
 
     private List<BlockState> restoreSupersets(List<BlockState> source) {
