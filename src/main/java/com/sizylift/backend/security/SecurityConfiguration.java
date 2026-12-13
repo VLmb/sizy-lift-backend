@@ -43,6 +43,9 @@ public class SecurityConfiguration {
         return http
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(request -> request.getUserPrincipal() instanceof JwtAuthenticationToken token
+                                && McpSecurity.CLIENT.equals(token.getToken().getClaimAsString(AUTHORIZED_PARTY)))
+                        .denyAll()
                         .requestMatchers(HttpMethod.GET, HEALTH_PATHS).permitAll()
                         .requestMatchers(HttpMethod.GET, PUBLIC_INVITE).permitAll()
                         .requestMatchers(HttpMethod.POST, FeedbackController.PATH).permitAll()

@@ -151,6 +151,16 @@ public class SyncPushService {
     public static class GeneratedDataRejectedException extends RuntimeException { }
 
     private ItemResult push(UUID callerId, Item item, boolean generated) {
+        return push(callerId, item, generated, false);
+    }
+
+    /** MCP сохраняет только показанную ревизию, без разрешения конфликтов по часам. */
+    public ItemResult pushIfUnchanged(UUID callerId, Item item) {
+        if (item.ownerId() != null || item.deleted()) throw new IllegalArgumentException();
+        return push(callerId, item, false, true);
+    }
+
+    private ItemResult push(UUID callerId, Item item, boolean generated, boolean strict) {
         var publisher = publishers.get(item.type());
         if (publisher == null) {
             return ItemResult.rejected(item, RejectionReason.UNSUPPORTED_TYPE);
@@ -158,7 +168,7 @@ public class SyncPushService {
         if (item.schemaVersion() != SCHEMA_VERSION) {
             return ItemResult.rejected(item, RejectionReason.UNSUPPORTED_SCHEMA);
         }
-        var write = new Write(callerId, item.ownerId() == null ? callerId : item.ownerId(), item, generated);
+        var write = new Write(callerId, item.ownerId() == null ? callerId : item.ownerId(), item, generated, strict);
         if (AggregateType.PROGRAM_DECISION.equals(item.type()) && (!write.byOwner() || item.deleted())) {
             return ItemResult.rejected(item, RejectionReason.FORBIDDEN);
         }
@@ -248,6 +258,10 @@ public class SyncPushService {
             if (!access.canWrite(write.callerId(), ownerId, item.type(), state.authorUserId(), state.exists())) {
                 status.setRollbackOnly();
                 return ItemResult.rejected(item, RejectionReason.FORBIDDEN);
+            }
+            if (write.strict() && item.baseRevision() != state.revision()) {
+                status.setRollbackOnly();
+                return ItemResult.of(item, ItemStatus.STALE, state.revision());
             }
             if (item.clientVersion() <= aggregates.clientVersion(ownerId, item.type(), item.id(), item.clientId())) {
                 return ItemResult.of(item, ItemStatus.STALE, state.revision());
@@ -345,7 +359,7 @@ public class SyncPushService {
     }
 
     /** Кто пишет, чьи данные и что. */
-    private record Write(UUID callerId, UUID ownerId, Item item, boolean generated) {
+    private record Write(UUID callerId, UUID ownerId, Item item, boolean generated, boolean strict) {
 
         boolean byOwner() {
             return callerId.equals(ownerId);
