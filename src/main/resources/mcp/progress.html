@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;font:14px system-ui;--accent:light-dark(#116858,#65d2af);--muted:light-dark(#52635e,#b3bdb9)}
+body{margin:0;padding:16px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+strong{font-size:17px}small{display:block;color:var(--muted);margin:4px 0 14px}
+select{max-width:52%;border:1px solid #87978e80;background:transparent;padding:8px;border-radius:10px;font:inherit}
+#plot{max-height:340px;overflow:auto}.row{margin:10px 0;font-size:13px;font-variant-numeric:tabular-nums}
+.label{width:37%;overflow-wrap:anywhere}.track{flex:1;background:#87978e22;border-radius:8px}
+.bar{background:var(--accent);height:9px;border-radius:8px}b{min-width:52px;text-align:right}
+</style>
+<header><strong>Sizy Lift</strong><select aria-label="Показатель"></select></header>
+<small></small><div id="plot" aria-live="polite"></div>
+<script>
+const select=document.querySelector('select'),plot=document.querySelector('#plot');
+const fields={volumeKg:'Тоннаж, кг',sets:'Подходы',reps:'Повторы',sessions:'Тренировки',avgRpe:'Средний RPE',peakE1rmKg:'Пик e1RM, кг',avgPercent1RM:'Средняя интенсивность, %',percent:'Выполнение, %',completed:'Выполнено',belowTarget:'Ниже цели'};
+let rows=[];
+function draw(){
+ const key=select.value,max=Math.max(1,...rows.map(r=>Number(r.metrics[key])||0));
+ plot.replaceChildren();
+ for(const r of rows){
+ const value=r.metrics[key],row=document.createElement('div'),label=document.createElement('span'),track=document.createElement('div'),bar=document.createElement('div'),n=document.createElement('b');
+ row.className='row';label.className='label';track.className='track';bar.className='bar';
+ label.textContent=r.metrics.exercise && /^[a-f0-9-]{36}/.test(r.key)?r.key.replace(/^[a-f0-9-]{36}/,r.metrics.exercise):r.key;
+ n.textContent=value==null?'—':Number(value).toLocaleString('ru');
+ bar.style.width=(100*(Number(value)||0)/max)+'%';track.append(bar);row.append(label,track,n);plot.append(row);
+ }
+}
+function render(data){
+ const period=d=>d.from?d.from+' — '+d.to:'За период';
+ rows=data.first?[data.first,data.second].map((metrics,i)=>({key:(i?'B · ':'A · ')+period(metrics),metrics})):data.groups??[{key:period(data),metrics:data}];
+ document.querySelector('small').textContent=data.first?'Сравнение периодов или программ':period(data)+(data.groupCount>rows.length?' · показана часть групп':'');
+ select.replaceChildren();
+ for(const [key,name] of Object.entries(fields))if(rows.some(r=>typeof r.metrics[key]==='number'))select.add(new Option(name,key));
+ if(!select.options.length){plot.textContent='Нет данных за этот период';return}
+ draw();
+}
+select.onchange=draw;
+const send=payload=>parent.postMessage({jsonrpc:'2.0',...payload},'*');
+addEventListener('message',e=>{
+ if(e.source!==parent||e.data?.jsonrpc!=='2.0')return;
+ if(e.data.id===1&&e.data.result)send({method:'ui/notifications/initialized',params:{}});
+ if(e.data.method==='ui/notifications/tool-result'&&e.data.params?.structuredContent)render(e.data.params.structuredContent);
+});
+send({id:1,method:'ui/initialize',params:{protocolVersion:'2026-01-26',appInfo:{name:'Sizy Lift',version:'1.0.0'},appCapabilities:{}}});
+if(window.openai?.toolOutput)render(window.openai.toolOutput);
+</script></html>

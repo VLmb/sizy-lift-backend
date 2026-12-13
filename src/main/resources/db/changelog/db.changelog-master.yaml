@@ -179,3 +179,6 @@ databaseChangeLog:
   - include:
       file: changes/061-achievement.sql
       relativeToChangelogFile: true
+  - include:
+      file: changes/062-mcp.sql
+      relativeToChangelogFile: true

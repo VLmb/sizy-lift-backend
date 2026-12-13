@@ -156,7 +156,7 @@ public class SyncPushService {
 
     /** MCP сохраняет только показанную ревизию, без разрешения конфликтов по часам. */
     public ItemResult pushIfUnchanged(UUID callerId, Item item) {
-        if (item.ownerId() != null || item.deleted()) throw new IllegalArgumentException();
+        if (item.ownerId() != null || item.deleted() && item.baseRevision() == 0) throw new IllegalArgumentException();
         return push(callerId, item, false, true);
     }
 
