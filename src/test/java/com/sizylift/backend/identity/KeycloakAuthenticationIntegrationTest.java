@@ -37,7 +37,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Сквозная проверка с настоящим Keycloak и realm-файлом из репозитория:
  * токены мобильного клиента принимаются, всё остальное отклоняется.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "sizylift.mcp.resource=https://api.example.org/mcp")
 class KeycloakAuthenticationIntegrationTest extends PostgresIntegrationTest {
 
     /** Действующая редакция условий использования (keycloak-provider, TermsAgreement). */
@@ -116,6 +117,33 @@ class KeycloakAuthenticationIntegrationTest extends PostgresIntegrationTest {
 
     @Value("${local.server.port}")
     int port;
+
+    @Test
+    void mcpAndMobileAccessTokensAreNotInterchangeable() throws Exception {
+        var admin = adminToken();
+        for (String scope : List.of("sizylift.read", "sizylift.write")) {
+            send(adminRequest(admin, "/client-scopes").POST(json("""
+                    {"name":"%s","protocol":"openid-connect","attributes":{"include.in.token.scope":"true"}}
+                    """.formatted(scope))), 201);
+        }
+        // Только для тестового контейнера получаем токен без интерактивного согласия.
+        var client = java.nio.file.Files.readString(java.nio.file.Path.of("keycloak/chatgpt-client.json"))
+                .replace("\"directAccessGrantsEnabled\": false", "\"directAccessGrantsEnabled\": true")
+                .replace("\"consentRequired\": true", "\"consentRequired\": false")
+                .replace("\"publicClient\": false", "\"publicClient\": false, \"secret\": \"test-only\"");
+        send(adminRequest(admin, "/clients").POST(json(client)), 201);
+        var tokens = send(formPost(URI.create(realmUrl("localhost") + "/protocol/openid-connect/token"),
+                Map.of("grant_type", "password", "client_id", "sizylift-chatgpt", "client_secret", "test-only",
+                        "username", email, "password", PASSWORD, "scope", "openid sizylift.read sizylift.write")), 200);
+        String access = JsonPath.read(tokens, "$.access_token");
+        assertThat(callMe(access).statusCode()).isEqualTo(401);
+        var rpc = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/mcp"))
+                .header("Content-Type", "application/json").POST(json("""
+                        {"jsonrpc":"2.0","id":1,"method":"tools/list"}
+                        """));
+        assertThat(send(rpc.setHeader("Authorization", "Bearer " + access), 200)).contains("apply_changes");
+        send(rpc.setHeader("Authorization", "Bearer " + JsonPath.<String>read(login("localhost"), "$.access_token")), 401);
+    }
 
     @Test
     void acceptsAccessTokenIssuedForMobileClient() throws Exception {

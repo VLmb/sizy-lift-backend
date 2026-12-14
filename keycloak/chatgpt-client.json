@@ -1,0 +1,28 @@
+{
+  "clientId": "sizylift-chatgpt",
+  "name": "Sizy Lift для ChatGPT",
+  "protocol": "openid-connect",
+  "enabled": true,
+  "publicClient": false,
+  "clientAuthenticatorType": "client-secret",
+  "consentRequired": true,
+  "standardFlowEnabled": true,
+  "implicitFlowEnabled": false,
+  "directAccessGrantsEnabled": false,
+  "serviceAccountsEnabled": false,
+  "fullScopeAllowed": false,
+  "redirectUris": ["https://chatgpt.com/connector_platform_oauth_redirect"],
+  "attributes": {"pkce.code.challenge.method": "S256"},
+  "defaultClientScopes": ["basic", "email", "profile", "sizylift.read"],
+  "optionalClientScopes": ["sizylift.write"],
+  "protocolMappers": [{
+    "name": "mcp-resource",
+    "protocol": "openid-connect",
+    "protocolMapper": "oidc-audience-mapper",
+    "config": {
+      "included.custom.audience": "https://api.example.org/mcp",
+      "access.token.claim": "true",
+      "id.token.claim": "false"
+    }
+  }]
+}

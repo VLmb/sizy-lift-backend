@@ -25,14 +25,15 @@ final class ApiBodyLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/api/");
+        return !request.getRequestURI().startsWith("/api/")
+                && !McpSecurity.PATH.equals(request.getRequestURI());
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws IOException, ServletException {
         var limit = switch (request.getRequestURI()) {
-            case PUBLICATION_PATH -> PUBLICATION_BYTES;
+            case PUBLICATION_PATH, McpSecurity.PATH -> PUBLICATION_BYTES;
             case FeedbackController.PATH -> FEEDBACK_BYTES;
             default -> API_BYTES;
         };
