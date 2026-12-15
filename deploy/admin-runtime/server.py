@@ -11,10 +11,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 PROJECT = os.environ.get("COMPOSE_PROJECT", "sizylift")
+FOOD_PROJECT = "sizy-food"
 MAX_BYTES = 1024 * 1024
 MAX_LINES = 500
 PERIODS = {"1h": 3600, "24h": 86400}
-SECRET = re.compile(r'(?i)((?:password|passwd|secret|access[_-]?token|refresh[_-]?token|authorization|cookie)\s*["\']?\s*[:=]\s*["\']?)([^\s,"\'}]+)')
+SECRET = re.compile(r'(?i)((?:password|passwd|secret|device[_-]?token|food[_-]?admin[_-]?token|access[_-]?token|refresh[_-]?token|authorization|cookie)\s*["\']?\s*[:=]\s*["\']?)([^\s,"\'}]+)')
 BEARER = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*")
 JWT = re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
 USERINFO = re.compile(r"(\w+://)[^\s/@]+:[^\s/@]+@")
@@ -47,10 +48,10 @@ def docker_get(path, raw=False):
         connection.close()
 
 
-def containers():
-    query = urlencode({"all": "true", "filters": json.dumps({"label": ["com.docker.compose.project=" + PROJECT]})})
+def containers(project=PROJECT):
+    query = urlencode({"all": "true", "filters": json.dumps({"label": ["com.docker.compose.project=" + project]})})
     rows = docker_get("/containers/json?" + query)
-    return [row for row in rows if row.get("Labels", {}).get("com.docker.compose.project") == PROJECT]
+    return [row for row in rows if row.get("Labels", {}).get("com.docker.compose.project") == project]
 
 
 def scrub(text):
@@ -78,9 +79,9 @@ def now():
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
-def container_states():
+def container_states(project=PROJECT):
     items = []
-    for row in containers():
+    for row in containers(project):
         inspected = docker_get("/containers/" + row["Id"] + "/json")
         state = inspected.get("State", {})
         items.append({"id": row["Id"], "service": row["Labels"].get("com.docker.compose.service", ""),
@@ -90,10 +91,10 @@ def container_states():
     return {"fetchedAt": now(), "state": "ok", "items": sorted(items, key=lambda item: (item["service"], item["name"]))}
 
 
-def logs(container_id, period, limit):
+def logs(container_id, period, limit, project=PROJECT):
     if not re.fullmatch(r"[a-f0-9]{64}", container_id) or period not in PERIODS or not 1 <= limit <= MAX_LINES:
         raise ValueError()
-    if not any(row["Id"] == container_id for row in containers()):
+    if not any(row["Id"] == container_id for row in containers(project)):
         raise LookupError()
     inspected = docker_get("/containers/" + container_id + "/json")
     query = urlencode({"stdout": "true", "stderr": "true", "timestamps": "true", "tail": limit,
@@ -110,16 +111,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlsplit(self.path)
+        project = FOOD_PROJECT if parsed.path.startswith("/food/") else PROJECT
+        path = parsed.path.removeprefix("/food") if project == FOOD_PROJECT else parsed.path
         try:
             if parsed.path == "/health":
                 result = {"state": "ok"}
-            elif parsed.path == "/containers" and not parsed.query:
-                result = container_states()
-            elif match := re.fullmatch(r"/containers/([a-f0-9]{64})/logs", parsed.path):
+            elif path == "/containers" and not parsed.query:
+                result = container_states(project)
+            elif match := re.fullmatch(r"/containers/([a-f0-9]{64})/logs", path):
                 query = parse_qs(parsed.query, strict_parsing=True)
                 if set(query) - {"period", "limit"} or any(len(value) != 1 for value in query.values()):
                     raise ValueError()
-                result = logs(match[1], query.get("period", ["1h"])[0], int(query.get("limit", ["200"])[0]))
+                result = logs(match[1], query.get("period", ["1h"])[0], int(query.get("limit", ["200"])[0]), project)
             else:
                 raise LookupError()
             self.reply(200, result)

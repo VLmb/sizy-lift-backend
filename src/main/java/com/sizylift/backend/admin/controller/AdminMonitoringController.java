@@ -9,7 +9,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/v2/admin")
+@RequestMapping({"/api/v2/admin", "/api/v2/admin/{product:food}"})
 @Validated
 public class AdminMonitoringController {
     private final AdminMetricsService metrics;
@@ -21,20 +21,22 @@ public class AdminMonitoringController {
     }
 
     @GetMapping("/metrics")
-    public AdminMetricsService.Metrics metrics(@RequestParam(defaultValue = "1h") String period,
+    public AdminMetricsService.Metrics metrics(@PathVariable(required = false) String product,
+            @RequestParam(defaultValue = "1h") String period,
             @RequestParam(defaultValue = "false") boolean detail) {
-        return metrics.metrics(period, detail);
+        return metrics.metrics(product != null, period, detail);
     }
 
     @GetMapping("/containers")
-    public AdminRuntimeService.Containers containers() {
-        return runtime.containers();
+    public AdminRuntimeService.Containers containers(@PathVariable(required = false) String product) {
+        return runtime.containers(product != null);
     }
 
     @GetMapping("/containers/{id}/logs")
-    public AdminRuntimeService.Logs logs(@PathVariable @Size(max = 64) String id,
+    public AdminRuntimeService.Logs logs(@PathVariable(required = false) String product,
+            @PathVariable @Size(max = 64) String id,
             @RequestParam(defaultValue = "1h") String period,
             @RequestParam(defaultValue = "200") @Min(1) @Max(500) int limit) {
-        return runtime.logs(id, period, limit);
+        return runtime.logs(product != null, id, period, limit);
     }
 }

@@ -8,6 +8,7 @@ import java.util.List;
 
 import com.sizylift.backend.admin.service.AdminMetricsService;
 import com.sizylift.backend.admin.service.KeycloakDirectory;
+import com.sizylift.backend.admin.service.FoodDirectory;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 
@@ -37,6 +38,45 @@ class AdminSourcesTest {
             assertThat(directory.users()).hasSize(101);
             assertThat(paths).hasSize(3);
             assertThat(paths.toString()).doesNotContain("server-only", "internal-only");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void joinsFoodUsageOnlyToItsOwnDirectoryAndHidesLiftMetrics() throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            var path = exchange.getRequestURI().getPath();
+            var auth = exchange.getRequestHeaders().getFirst("Authorization");
+            var body = switch (path) {
+                case "/auth/realms/sizy-food/protocol/openid-connect/token" -> "{\"access_token\":\"reader\"}";
+                case "/auth/admin/realms/sizy-food/users" -> "Bearer reader".equals(auth) ? people(1) : "";
+                case "/internal/admin/usage" -> "Bearer food-key".equals(auth)
+                        ? """
+                        [{"subject":"identity","entries":7,"lastSeenAt":"2026-12-10T12:00:00Z","firstSeenAt":null,
+                          "days":1,"products":1,"pending":0,"canRead":true,"canWrite":false,"autoApprove":false},
+                         {"subject":"other","entries":33,"lastSeenAt":null,"firstSeenAt":null,
+                          "days":3,"products":0,"pending":0,"canRead":false,"canWrite":false,"autoApprove":false}]
+                        """ : "";
+                default -> "";
+            };
+            var bytes = body.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        });
+        server.start();
+        try {
+            var url = "http://127.0.0.1:" + server.getAddress().getPort();
+            var directory = new FoodDirectory(url + "/auth", "secret", url, "food-key");
+            var users = directory.users();
+            assertThat(users).hasSize(1);
+            assertThat(users.getFirst().food().entries()).isEqualTo(7);
+            assertThat(users.getFirst().lastSeenAt()).isNotNull();
+            assertThat(new AdminMetricsService("").metrics(true, "1h", false).series())
+                    .extracting(AdminMetricsService.Series::id).contains("cpu").doesNotContain("requests", "appSampleTime");
         } finally {
             server.stop(0);
         }

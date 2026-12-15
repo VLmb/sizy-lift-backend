@@ -278,9 +278,30 @@
     },
     {
       "alias": "sizy-admin-browser",
-      "description": "Password and mandatory OTP, without cookie bypass",
+      "description": "Verified admin session or password and mandatory OTP",
       "providerId": "basic-flow",
       "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "sizy-admin-cookie",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 10
+        },
+        {
+          "flowAlias": "sizy-admin-forms",
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 20
+        }
+      ],
+      "id": "f626bb13-ec43-4c71-a582-9f7bdc7c28cf"
+    },
+    {
+      "alias": "sizy-admin-forms",
+      "providerId": "basic-flow",
+      "topLevel": false,
       "builtIn": false,
       "authenticationExecutions": [
         {
@@ -294,9 +315,14 @@
           "authenticatorFlow": false,
           "requirement": "REQUIRED",
           "priority": 20
+        },
+        {
+          "authenticator": "sizy-admin-verified",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 30
         }
-      ],
-      "id": "f626bb13-ec43-4c71-a582-9f7bdc7c28cf"
+      ]
     }
   ],
   "requiredActions": [

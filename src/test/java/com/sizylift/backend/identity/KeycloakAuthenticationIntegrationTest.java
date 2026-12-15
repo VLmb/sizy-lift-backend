@@ -345,10 +345,14 @@ class KeycloakAuthenticationIntegrationTest extends PostgresIntegrationTest {
                 java.security.MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII)));
         var callback = "http://localhost:5173/auth/admin/callback";
         var browser = browser();
-        var login = open(browser, realmUrl("localhost") + "/protocol/openid-connect/auth?client_id=sizy-admin"
-                + "&response_type=code&scope=openid&prompt=login&redirect_uri="
-                + URLEncoder.encode(callback, StandardCharsets.UTF_8) + "&code_challenge_method=S256&code_challenge=" + challenge);
-        var otp = submit(browser, login, "kc-form-login", Map.of("username", userEmail, "password", PASSWORD));
+        var start = realmUrl("localhost") + "/protocol/openid-connect/auth?client_id=sizy-admin"
+                + "&response_type=code&scope=openid&prompt=none&redirect_uri="
+                + URLEncoder.encode(callback, StandardCharsets.UTF_8) + "&code_challenge_method=S256&code_challenge=" + challenge;
+        var ordinary = browser();
+        signIn(ordinary, email);
+        assertThat(open(ordinary, start).headers().firstValue("Location").orElseThrow()).contains("error=login_required");
+        var login = open(browser, start.replace("prompt=none", "prompt=login"));
+        var otp = submit(browser, login, "kc-form-login", Map.of("username", userEmail, "password", PASSWORD, "rememberMe", "on"));
         assertThat(otp.body()).contains("kc-otp-login-form");
         assertThat(otp.headers().firstValue("Location")).isEmpty();
         var accepted = submit(browser, otp, "kc-otp-login-form", Map.of("otp", otpCode()));
@@ -364,6 +368,8 @@ class KeycloakAuthenticationIntegrationTest extends PostgresIntegrationTest {
         var response = HTTP.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v2/admin/access"))
                 .header("Authorization", "Bearer " + access).GET().build(), HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(open(browser, start).headers().firstValue("Location").orElseThrow()).startsWith(callback + "?").contains("code=");
+        assertThat(open(browser, start.replace("prompt=none", "prompt=login")).body()).contains("kc-form-login");
     }
 
     @Test
