@@ -37,6 +37,10 @@ class RuntimeTest(unittest.TestCase):
             {"Id": "b" * 64, "Labels": {"com.docker.compose.project": "other"}},
         ]):
             self.assertEqual([row["Id"] for row in runtime.containers()], ["a" * 64])
+            self.assertEqual(runtime.containers(runtime.FOOD_PROJECT), [])
+            with self.assertRaises(LookupError):
+                runtime.logs("a" * 64, "1h", 20, runtime.FOOD_PROJECT)
+            self.assertNotIn("12345", runtime.scrub("FOOD_ADMIN_TOKEN=12345 DEVICE_TOKEN=12345"))
 
 
 if __name__ == "__main__":

@@ -41,6 +41,16 @@ public class AdminMetricsService {
         return metrics(period, false);
     }
 
+    private static final java.util.Set<String> HOST = java.util.Set.of(
+            "cpu", "diskUsed", "diskFree", "ramUsed", "ramTotal", "swapUsed", "hostSampleTime");
+
+    public Metrics metrics(boolean food, String period, boolean detail) {
+        var result = metrics(period, detail);
+        if (!food) return result;
+        return new Metrics(result.fetchedAt(), period, result.series().stream()
+                .filter(series -> HOST.contains(series.id())).toList());
+    }
+
     public synchronized Metrics metrics(String period, boolean detail) {
         var seconds = PERIODS.get(period);
         if (seconds == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);

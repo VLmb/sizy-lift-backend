@@ -53,6 +53,10 @@ sizylift:
       api-key: ${DEEPSEEK_API_KEY}
       url: ${DEEPSEEK_API_URL}
   admin:
+    food-url: ${FOOD_ADMIN_URL}
+    food-keycloak-url: ${FOOD_ADMIN_KEYCLOAK_URL}
+    food-keycloak-secret: ${FOOD_ADMIN_KEYCLOAK_SECRET}
+    food-token: ${FOOD_ADMIN_TOKEN}
     keycloak-url: ${KEYCLOAK_ADMIN_URL}
     keycloak-client-id: ${KEYCLOAK_ADMIN_READ_CLIENT_ID}
     keycloak-client-secret: ${KEYCLOAK_ADMIN_READ_CLIENT_SECRET}
