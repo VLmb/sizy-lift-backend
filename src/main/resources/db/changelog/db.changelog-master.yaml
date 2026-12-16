@@ -182,3 +182,6 @@ databaseChangeLog:
   - include:
       file: changes/062-mcp.sql
       relativeToChangelogFile: true
+  - include:
+      file: changes/063-body-weight.sql
+      relativeToChangelogFile: true

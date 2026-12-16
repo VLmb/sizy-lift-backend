@@ -2,6 +2,7 @@ package com.sizylift.backend.publication.service;
 
 import com.sizylift.backend.publication.dto.payload.AchievementPayloadV1;
 import com.sizylift.backend.publication.dto.payload.AthleteProfilePayloadV1;
+import com.sizylift.backend.publication.dto.payload.BodyWeightPayloadV1;
 import com.sizylift.backend.publication.dto.payload.ContraindicationPayloadV1;
 import com.sizylift.backend.publication.dto.payload.ExercisePayloadV1;
 import com.sizylift.backend.publication.dto.payload.InjuryPayloadV1;
@@ -15,6 +16,7 @@ import com.sizylift.backend.publication.dto.payload.WorkoutReschedulePayloadV1;
 import com.sizylift.backend.publication.repository.AchievementRepository;
 import com.sizylift.backend.publication.repository.AthleteDataRepository;
 import com.sizylift.backend.publication.repository.BetweenDataRepository;
+import com.sizylift.backend.publication.repository.BodyWeightRepository;
 import com.sizylift.backend.publication.repository.ProgramDataRepository;
 import com.sizylift.backend.publication.repository.ProgramDecisionRepository;
 import com.sizylift.backend.publication.repository.StandaloneDataRepository;
@@ -69,6 +71,11 @@ class AggregateReaders {
     @Bean
     AggregateReader<AchievementPayloadV1> achievementReader(AchievementRepository achievements) {
         return new AggregateReader<>(AggregateType.ACHIEVEMENT, achievements::find);
+    }
+
+    @Bean
+    AggregateReader<BodyWeightPayloadV1> bodyWeightReader(BodyWeightRepository bodyWeights) {
+        return new AggregateReader<>(AggregateType.BODY_WEIGHT, bodyWeights::find);
     }
 
     @Bean
