@@ -24,6 +24,8 @@ public final class McpTools {
             object(Map.of("title", TEXT, "date", DATE, "exercises", EXERCISES));
     private static final int MAX_SESSIONS = 100;
     private static final int MAX_EDITS = 200;
+    private static final String ATHLETE_HINT =
+            "Подопечный из coach_athletes; без него — свои данные.";
 
     private static final List<Tool> TOOLS =
             List.of(
@@ -115,7 +117,31 @@ public final class McpTools {
     public static List<?> list(boolean write) {
         var tools = new java.util.ArrayList<Object>(ExtraTools.list(write));
         TOOLS.stream().filter(t -> write || !t.needsWrite()).map(Tool::schema).forEach(tools::add);
-        return tools;
+        return tools.stream().map(McpTools::withAthlete).toList();
+    }
+
+    /** У инструментов режима тренера — необязательный athleteId; у сводки по подопечному — обязательный. */
+    @SuppressWarnings("unchecked")
+    private static Object withAthlete(Object tool) {
+        var schema = (Map<String, Object>) tool;
+        var name = (String) schema.get("name");
+        if (!McpCoach.ATHLETE_TOOLS.contains(name)) return tool;
+        var input = new java.util.LinkedHashMap<>((Map<String, Object>) schema.get("inputSchema"));
+        var properties =
+                new java.util.LinkedHashMap<>((Map<String, Object>) input.get("properties"));
+        properties.put(
+                McpCoach.ATHLETE_ID,
+                Map.of("type", "string", "format", "uuid", "description", ATHLETE_HINT));
+        input.put("properties", properties);
+        if (McpCoach.SUMMARY.equals(name)) {
+            var required =
+                    new java.util.ArrayList<>((java.util.Collection<String>) input.get("required"));
+            required.add(McpCoach.ATHLETE_ID);
+            input.put("required", required);
+        }
+        var copy = new java.util.LinkedHashMap<>(schema);
+        copy.put("inputSchema", input);
+        return copy;
     }
 
     public static void validate(String name, JsonNode args, boolean write) {

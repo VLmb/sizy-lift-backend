@@ -86,6 +86,7 @@ public class McpActions {
                         .set("previous", entry.payload()),
                 kind,
                 target,
+                null,
                 revision,
                 true,
                 null);
@@ -104,15 +105,17 @@ public class McpActions {
         if (payload.size() < 2 || kind.asString().equals("note") && !payload.has("text"))
             throw new IllegalArgumentException();
         return preview(
-                user, "preview_memory", args, kind.asString(), id, revision, remove, payload);
+                user, "preview_memory", args, kind.asString(), id, null, revision, remove, payload);
     }
 
+    /** {@code owner} — подопечный, если тренер правит его данные, иначе {@code null}. */
     public Object preview(
             UUID user,
             String operation,
             JsonNode details,
             String type,
             UUID target,
+            UUID owner,
             long revision,
             boolean remove,
             JsonNode payload) {
@@ -123,7 +126,7 @@ public class McpActions {
                 key,
                 operation,
                 details,
-                new Item(type, target, null, revision, now, "mcp-" + key, 1, 1, remove, payload));
+                new Item(type, target, owner, revision, now, "mcp-" + key, 1, 1, remove, payload));
     }
 
     public Object stage(UUID user, UUID key, String name, JsonNode details, Item item) {
@@ -165,6 +168,8 @@ public class McpActions {
                         .put("kind", original.type())
                         .put("id", original.id().toString())
                         .put("remove", old == null);
+        if (original.ownerId() != null)
+            details.put(McpCoach.ATHLETE_ID, original.ownerId().toString());
         if (old != null) {
             if (!PRIVATE.contains(original.type()))
                 ((ObjectNode) old).put("updatedAt", clock.instant().toString());
@@ -176,6 +181,7 @@ public class McpActions {
                 details,
                 original.type(),
                 original.id(),
+                original.ownerId(),
                 action.revision(),
                 old == null,
                 old);
@@ -244,10 +250,11 @@ public class McpActions {
                                                                         item.payload(), "programId")
                                                                 : null))
                         .isEmpty()) throw new IllegalArgumentException();
+        var owner = item.ownerId() == null ? user : item.ownerId();
         JsonNode old =
                 item.baseRevision() == 0
                         ? null
-                        : reader.read(user, item.type(), item.id())
+                        : reader.read(owner, item.type(), item.id())
                                 .map(p -> (JsonNode) json.valueToTree(p))
                                 .orElse(null);
         var result = sync.pushIfUnchanged(user, item);
