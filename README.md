@@ -10,6 +10,7 @@
 [администрирование](docs/administration.md), [бэклог](docs/backlog.md).
 
 AI-импорт текста, XLS/XLSX/CSV и публичных Google Sheets — [контракт и настройка](docs/imports.md).
+Импорт истории тренировок из других приложений — [history-import.md](docs/history-import.md).
 По умолчанию выключен; для включения нужны настройки DeepSeek на backend.
 
 ## Требования

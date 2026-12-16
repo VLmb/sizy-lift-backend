@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import com.sizylift.backend.publication.dto.payload.AchievementPayloadV1;
 import com.sizylift.backend.publication.dto.payload.AthleteProfilePayloadV1;
+import com.sizylift.backend.publication.dto.payload.BodyWeightPayloadV1;
 import com.sizylift.backend.publication.dto.payload.ContraindicationPayloadV1;
 import com.sizylift.backend.publication.dto.payload.ExercisePayloadV1;
 import com.sizylift.backend.publication.dto.payload.InjuryPayloadV1;
@@ -17,6 +18,7 @@ import com.sizylift.backend.publication.dto.payload.WorkoutReschedulePayloadV1;
 import com.sizylift.backend.publication.repository.AchievementRepository;
 import com.sizylift.backend.publication.repository.AthleteDataRepository;
 import com.sizylift.backend.publication.repository.BetweenDataRepository;
+import com.sizylift.backend.publication.repository.BodyWeightRepository;
 import com.sizylift.backend.publication.repository.OneRepMaxHistoryRepository;
 import com.sizylift.backend.publication.repository.ProgramDataRepository;
 import com.sizylift.backend.publication.repository.ProgramDecisionRepository;
@@ -90,6 +92,12 @@ class AggregatePublishers {
     AggregatePublisher<AchievementPayloadV1> achievementPublisher(AchievementRepository achievements) {
         return new AggregatePublisher<>(AggregateType.ACHIEVEMENT, AchievementPayloadV1.class,
                 achievements::insert, achievements::delete);
+    }
+
+    @Bean
+    AggregatePublisher<BodyWeightPayloadV1> bodyWeightPublisher(BodyWeightRepository bodyWeights) {
+        return new AggregatePublisher<>(AggregateType.BODY_WEIGHT, BodyWeightPayloadV1.class,
+                bodyWeights::insert, bodyWeights::delete);
     }
 
     @Bean

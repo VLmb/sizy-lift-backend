@@ -24,12 +24,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AccessPolicyMatrixTest extends PostgresIntegrationTest {
 
     static final List<String> TYPES = List.of("workout", "program", "exercise", "athlete_profile", "one_rep_max",
-            "injury", "contraindication", "workout_reschedule", "workout_comment", "achievement");
+            "injury", "contraindication", "workout_reschedule", "workout_comment", "achievement", "body_weight");
     /** Тренер пишет за подопечного свои программы и свои комментарии; переносы — только подопечный. */
     static final List<String> COACH_WRITES = List.of("program", "workout_comment");
     static final List<String> HEALTH_TYPES = List.of("injury", "contraindication");
-    /** Медали за нормативы тренер не видит никогда (docs/coaching.md: «бейджи достижений подопечных» — нет). */
-    static final List<String> OWNER_ONLY = List.of("achievement");
+    /** Медали за нормативы и журнал веса тренер не видит никогда (docs/coaching.md, docs/sync.md). */
+    static final List<String> OWNER_ONLY = List.of("achievement", "body_weight");
 
     enum Role {
         /** Сам подопечный. */
