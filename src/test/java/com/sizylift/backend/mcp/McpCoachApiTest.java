@@ -2,6 +2,7 @@ package com.sizylift.backend.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -171,7 +172,17 @@ class McpCoachApiTest extends CoachWorkspaceApiSupport {
                                 "athleteId",
                                 athleteId));
         assertThat(reply.at("/details/athleteName").asString()).isNotBlank();
+        // Журнал для сайта и приложения: чья правка и до какого времени её можно подтвердить.
+        var pending = dashboard(coach).get("actions").get(0);
+        assertThat(pending.get("state").asString()).isEqualTo("pending");
+        assertThat(pending.get("athleteId").asString()).isEqualTo(athleteId.toString());
+        assertThat(pending.has("expiresAt")).isTrue();
+        assertThat(pending.at("/preview/athleteName").asString()).isNotBlank();
         ok(coach, "apply_changes", Map.of("previewId", reply.get("previewId")));
+        var saved = dashboard(coach).get("actions").get(0);
+        assertThat(saved.get("state").asString()).isEqualTo("saved");
+        assertThat(saved.get("athleteId").asString()).isEqualTo(athleteId.toString());
+        assertThat(saved.has("preview")).isFalse();
         var forCoach =
                 ok(coach, "workout_comments", Map.of("workoutId", workoutId, "athleteId", athleteId));
         assertThat(forCoach.get(0).get("from").asString()).isEqualTo("you");
@@ -190,6 +201,15 @@ class McpCoachApiTest extends CoachWorkspaceApiSupport {
                                         {"enabled":true,"writable":true,"requireApproval":false,"videos":false}
                                         """))
                 .andExpect(status().isNoContent());
+    }
+
+    private JsonNode dashboard(String subject) throws Exception {
+        return json.readTree(
+                mvc.perform(get("/api/v2/mcp").with(phone(subject)))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString());
     }
 
     private RequestPostProcessor phone(String subject) {

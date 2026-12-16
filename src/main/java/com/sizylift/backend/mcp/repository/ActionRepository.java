@@ -174,7 +174,10 @@ public class ActionRepository {
                     if (r.getString("athlete") != null)
                         result.put("athleteId", r.getString("athlete"));
                     if (includePreview && r.getString("preview") != null)
-                        result.set("preview", tree(r, "preview"));
+                        result.put(
+                                        "expiresAt",
+                                        r.getTimestamp("expires_at").toInstant().toString())
+                                .set("preview", tree(r, "preview"));
                     return result;
                 },
                 user);
