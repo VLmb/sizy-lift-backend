@@ -47,6 +47,7 @@ public class ActionRepository {
     private static final String HISTORY =
             """
             SELECT id,operation,created_at,expires_at,revision,item->>'id' AS target,
+                   item->>'ownerId' AS athlete,
                    CASE WHEN state='pending' AND expires_at<=now() THEN 'expired' ELSE state END AS status,
                    CASE WHEN state='pending' AND expires_at>now() THEN details END AS preview
             FROM sizylift.mcp_action WHERE user_id=? ORDER BY created_at DESC LIMIT 100
@@ -169,6 +170,9 @@ public class ActionRepository {
                                     .put("state", r.getString("status"))
                                     .put("target", r.getString("target"))
                                     .put("revision", r.getLong("revision"));
+                    // Правка тренера за подопечного: чьи это данные.
+                    if (r.getString("athlete") != null)
+                        result.put("athleteId", r.getString("athlete"));
                     if (includePreview && r.getString("preview") != null)
                         result.set("preview", tree(r, "preview"));
                     return result;

@@ -48,7 +48,8 @@ public class McpChanges {
         this.json = json;
     }
 
-    Object preview(UUID user, String name, JsonNode args) {
+    /** {@code owner} — подопечный, если тренер готовит программу или правку его программы. */
+    Object preview(UUID user, UUID owner, String name, JsonNode args) {
         var now = clock.instant();
         var key = UUID.randomUUID();
         if ("preview_reschedule".equals(name)) {
@@ -79,23 +80,28 @@ public class McpChanges {
         }
         var edit = name.equals("preview_set_changes");
         var workout = name.equals("preview_workout");
+        if (owner != null && workout) throw new IllegalArgumentException();
         var type = workout ? AggregateType.WORKOUT : AggregateType.PROGRAM;
         var target = edit ? id(args, "programId") : UUID.randomUUID();
         var revision = edit ? args.get("revision").asLong() : 0;
         var details = args.deepCopy();
-        var payload = edit ? edit(user, target, revision, details) : create(user, workout, details);
+        var payload =
+                edit
+                        ? edit(user, owner, target, revision, details)
+                        : create(user, owner, workout, details);
         payload.put("updatedAt", now.toString());
         if (json.writeValueAsBytes(payload).length > MAX_BYTES)
             throw new IllegalArgumentException();
         if (workout) parser.parse(payload, WorkoutPayloadV1.class);
         else parser.parse(payload, ProgramPayloadV1.class);
-        var item = new Item(type, target, null, revision, now, "mcp-" + key, 1, 1, false, payload);
+        var item = new Item(type, target, owner, revision, now, "mcp-" + key, 1, 1, false, payload);
         return actions.stage(user, key, name, details, item);
     }
 
-    private ObjectNode edit(UUID user, UUID target, long revision, JsonNode details) {
-        var plan = reads.program(user, null, target);
-        if (plan.revision() != revision) throw new IllegalArgumentException();
+    private ObjectNode edit(UUID user, UUID owner, UUID target, long revision, JsonNode details) {
+        var plan = reads.program(user, owner, target);
+        if (plan.revision() != revision || owner != null && !user.equals(plan.authorId()))
+            throw new IllegalArgumentException();
         ObjectNode payload = json.valueToTree(plan.program());
         var edits = new HashMap<UUID, ObjectNode>();
         for (var change : details.get("changes")) {
@@ -129,9 +135,9 @@ public class McpChanges {
             set.set("targetWeightGrams", change.get("weightGrams"));
     }
 
-    private ObjectNode create(UUID user, boolean workout, JsonNode details) {
+    private ObjectNode create(UUID user, UUID owner, boolean workout, JsonNode details) {
         var catalog =
-                reads.catalog(user, null).exercises().stream()
+                reads.catalog(user, owner).exercises().stream()
                         .collect(Collectors.toMap(CatalogExercise::id, e -> e));
         if (workout) {
             var start = Instant.parse(details.get("startedAt").asString());

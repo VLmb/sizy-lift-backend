@@ -81,7 +81,9 @@ final class ExtraTools {
                             "Создать, изменить или скопировать программу, тренировку, живой"
                                 + " черновик или создать упражнение. Сначала вызови editor_guide."
                                 + " Для создания передай document, для правок id, revision и"
-                                + " operations. Покажи изменения до подтверждения.",
+                                + " operations. Пути ячеек — из program_table. С athleteId — только"
+                                + " программа подопечного: созданная тренером или копия. Покажи"
+                                + " изменения до подтверждения.",
                             "kind:program|workout|exercise|live id?:uuid revision?:integer"
                                 + " document?:object operations?:array copy?:boolean"),
                     new ExtraTools(
@@ -95,6 +97,34 @@ final class ExtraTools {
                             "Перенести текущий черновик в дневник с оценкой и временем окончания.",
                             "id:uuid revision:integer completedAt:date-time"
                                 + " quality:bad|okay|great"),
+                    new ExtraTools(
+                            "coach_athletes",
+                            "Подопечные",
+                            "Тренеру: все подопечные кратко — последняя тренировка, активные программы,"
+                                + " план и пропуски за 14 дней, непросмотренные события и задачи. athleteId"
+                                + " отсюда передавай в другие инструменты.",
+                            ""),
+                    new ExtraTools(
+                            McpCoach.SUMMARY,
+                            "Сводка по подопечному",
+                            "Тренеру: подопечный за days дней (14 по умолчанию, до 90) — цель, программы,"
+                                + " тренировки с фактом, заменами упражнений и комментариями, пропуски,"
+                                + " ближайший план, непросмотренные события, задачи.",
+                            "days?:integer"),
+                    new ExtraTools(
+                            "program_table",
+                            "Программа таблицей",
+                            "Как таблица сайта: день → строка упражнения → недели. План короткой записью,"
+                                + " у выполненных — fact и performedInstead (упражнение, сделанное вместо"
+                                + " плана). path ячейки — упражнение в документе программы для"
+                                + " preview_document. week — номер недели с 1, 0 — все.",
+                            "programId:uuid week?:integer"),
+                    new ExtraTools(
+                            "preview_comment",
+                            "Комментарий к тренировке",
+                            "Подготовить комментарий к выполненной тренировке: ответ подопечному (с"
+                                + " athleteId) или свою заметку. Покажи текст до подтверждения.",
+                            "workoutId:uuid text:string"),
                     new ExtraTools(
                             "preview_undo",
                             "Отмена правки",
