@@ -3,6 +3,7 @@ package com.sizylift.backend.security;
 import com.sizylift.backend.admin.service.AdminAccess;
 import com.sizylift.backend.feedback.controller.FeedbackController;
 import com.sizylift.backend.photo.controller.WorkoutPhotoController;
+import com.sizylift.backend.photo.controller.AvatarController;
 import com.sizylift.backend.standards.controller.PowerliftingStandardsController;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.context.annotation.Bean;
@@ -53,7 +54,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/actuator/**").denyAll()
                         .requestMatchers("/api/v2/admin", "/api/v2/admin/**").access((authentication, context) ->
                                 new AuthorizationDecision(AdminAccess.allowed(authentication.get())))
-                        .requestMatchers(WorkoutPhotoController.PATH, WorkoutPhotoController.PATH + "/**")
+                        .requestMatchers(AvatarController.PATH, AvatarController.PATH + "/**", WorkoutPhotoController.PATH, WorkoutPhotoController.PATH + "/**")
                         .access((authentication, context) -> new AuthorizationDecision(
                                 authentication.get() instanceof JwtAuthenticationToken token
                                         && photoClient(token.getToken().getClaimAsString(AUTHORIZED_PARTY))))

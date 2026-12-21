@@ -38,6 +38,27 @@ class WorkoutPhotoApiTest extends CoachWorkspaceApiSupport {
     WorkoutPhotoService photos;
 
     @Test
+    void avatarIsPrivateVersionedAndRemovable() throws Exception {
+        var owner = newSubject();
+        var path = "/api/v2/avatar";
+        var bytes = jpeg(16);
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        callMobile(owner, get(path)).andExpect(jsonPath("$.deleted").value(true));
+        callMobile(owner, put(path).contentType(MediaType.IMAGE_JPEG).content("bad"))
+                .andExpect(status().isUnsupportedMediaType());
+        var version = body(callMobile(owner, put(path).contentType(MediaType.IMAGE_JPEG).content(bytes))
+                .andExpect(status().isOk())).get("version").asString();
+        callMobile(newSubject(), get(path + "/" + version)).andExpect(status().isNotFound());
+        assertThat(callPwa(owner, get(path + "/" + version)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray()).isEqualTo(bytes);
+        var next = body(callMobile(owner, put(path + "?base=" + version).contentType(MediaType.IMAGE_JPEG)
+                .content(jpeg(20))).andExpect(status().isOk())).get("version").asString();
+        callMobile(owner, delete(path + "?base=" + version)).andExpect(status().isConflict());
+        callMobile(owner, delete(path + "?base=" + next)).andExpect(jsonPath("$.deleted").value(true));
+        callMobile(owner, get(path + "/" + next)).andExpect(status().isNotFound());
+    }
+
+    @Test
     void storesPrivatePhotoAndKeepsItWhenTheWorkoutIsRepublished() throws Exception {
         var athlete = newSubject();
         var coach = newSubject();
