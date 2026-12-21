@@ -18,6 +18,17 @@ public class HistoryImportRepository {
             RETURNING requests
             """;
 
+    private static final String CATALOG = """
+            SELECT id, name, result_type FROM sizylift.exercise WHERE user_id IS NULL ORDER BY id
+            """;
+
+    public record Exercise(String id, String name, String resultType) { }
+
+    public java.util.List<Exercise> catalog() {
+        return jdbc.query(CATALOG, (rs, i) -> new Exercise(rs.getString("id"), rs.getString("name"),
+                rs.getString("result_type")));
+    }
+
     private final JdbcTemplate jdbc;
 
     public HistoryImportRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }

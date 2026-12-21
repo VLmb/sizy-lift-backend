@@ -153,6 +153,29 @@ class HistoryImportApiTest extends PostgresIntegrationTest {
         assertThat(json.readTree(body.getResponse().getContentAsString()).get("sets").size()).isZero();
     }
 
+    @Test
+    void resolvesCatalogIndexesAndRejectsInventedMatches() throws Exception {
+        reply("""
+                {"matches":[{"source":0,"status":"equivalent","candidates":[1]}]}
+                """);
+        var body = matches().andExpect(status().isOk()).andReturn();
+        assertThat(body.getResponse().getContentAsString()).contains("14000000-0000-4000-8000-000000000002");
+        reply("""
+                {"matches":[{"source":0,"status":"equivalent","candidates":[99999]}]}
+                """);
+        assertFailure(matches(), 502, "history_import_model_failed");
+        reply("{\"matches\":[]}");
+        assertFailure(matches(), 502, "history_import_model_failed");
+        assertFailure(matches(), 429, "history_import_daily_limit");
+    }
+
+    private ResultActions matches() throws Exception {
+        return mvc.perform(post("/api/v2/history-imports/matches").with(token())
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"exercises":[{"name":"BB Bench Press","resultType":"weight_reps"}]}
+                        """));
+    }
+
     private void reply(String text) {
         reply(text, false);
     }

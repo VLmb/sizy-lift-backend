@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.sizylift.backend.historyimport.config.HistoryImportProperties;
+import com.sizylift.backend.historyimport.dto.HistoryImportDtos;
 import com.sizylift.backend.historyimport.dto.HistoryImportDtos.ColumnsRequest;
 import com.sizylift.backend.historyimport.dto.HistoryImportDtos.ColumnsResponse;
 import com.sizylift.backend.historyimport.dto.HistoryImportDtos.TextRequest;
@@ -95,6 +96,54 @@ public class HistoryImportService {
             throw HistoryImportFailure.invalid("Неверная дата устройства.");
         var reply = call(HistoryImportPrompts.text(today), text, user);
         return text(reply.text(), reply.truncated(), today);
+    }
+
+    private static final int MAX_CANDIDATES = 3;
+    private static final Set<String> STATUSES = Set.of("equivalent", "ambiguous", "variation", "unknown");
+
+    public HistoryImportDtos.Matches matches(UUID user, HistoryImportDtos.MatchRequest request) {
+        var catalog = repository.catalog();
+        var names = catalog.stream().map(e -> new HistoryImportDtos.Source(e.name(), e.resultType())).toList();
+        var message = json.writeValueAsString(Map.of("catalog", names, "exercises", request.exercises()));
+        var reply = call(HistoryImportPrompts.MATCHES, message, user);
+        if (reply.truncated()) throw HistoryImportFailure.model();
+        try {
+            var rows = json.readTree(unfence(reply.text())).path("matches");
+            int size = request.exercises().size();
+            if (!rows.isArray() || rows.size() != size) throw HistoryImportFailure.model();
+            var seen = new java.util.HashSet<Integer>();
+            var matches = new ArrayList<HistoryImportDtos.Match>();
+            for (var row : rows) {
+                int source = index(row.path("source"), size);
+                if (!seen.add(source)) throw HistoryImportFailure.model();
+                matches.add(match(row, source, catalog));
+            }
+            return new HistoryImportDtos.Matches(matches);
+        } catch (JacksonException e) {
+            throw HistoryImportFailure.model();
+        }
+    }
+
+    private static HistoryImportDtos.Match match(JsonNode row, int source,
+                                                  List<HistoryImportRepository.Exercise> catalog) {
+        var status = row.path("status").asString("");
+        var candidates = row.path("candidates");
+        if (!STATUSES.contains(status) || !candidates.isArray() || candidates.size() > MAX_CANDIDATES
+                || ("equivalent".equals(status) && candidates.size() != 1)
+                || ("unknown".equals(status) && !candidates.isEmpty())) throw HistoryImportFailure.model();
+        var ids = new ArrayList<String>();
+        for (var candidate : candidates) {
+            var id = catalog.get(index(candidate, catalog.size())).id();
+            if (ids.contains(id)) throw HistoryImportFailure.model();
+            ids.add(id);
+        }
+        return new HistoryImportDtos.Match(source, status, ids);
+    }
+
+    private static int index(JsonNode value, int size) {
+        if (!value.isIntegralNumber() || !value.canConvertToInt() || value.asInt() < 0 || value.asInt() >= size)
+            throw HistoryImportFailure.model();
+        return value.asInt();
     }
 
     private HistoryImportModel.Reply call(String instructions, String message, UUID user) {

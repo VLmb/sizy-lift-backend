@@ -1,5 +1,6 @@
 package com.sizylift.backend.historyimport.controller;
 
+import com.sizylift.backend.historyimport.dto.HistoryImportDtos;
 import com.sizylift.backend.historyimport.dto.HistoryImportDtos.ColumnsRequest;
 import com.sizylift.backend.historyimport.dto.HistoryImportDtos.ColumnsResponse;
 import com.sizylift.backend.historyimport.dto.HistoryImportDtos.Failure;
@@ -39,6 +40,12 @@ public class HistoryImportController {
     @PostMapping(path = "/text", consumes = MediaType.APPLICATION_JSON_VALUE)
     public TextResponse text(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody TextRequest request) {
         return imports.text(accounts.resolve(jwt).id(), request);
+    }
+
+    @PostMapping(path = "/matches", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public HistoryImportDtos.Matches matches(@AuthenticationPrincipal Jwt jwt,
+                                             @Valid @RequestBody HistoryImportDtos.MatchRequest request) {
+        return imports.matches(accounts.resolve(jwt).id(), request);
     }
 
     @ExceptionHandler(HistoryImportFailure.class)
