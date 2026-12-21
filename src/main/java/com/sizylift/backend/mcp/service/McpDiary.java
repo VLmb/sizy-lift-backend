@@ -42,6 +42,8 @@ public class McpDiary {
     private final McpActions actions;
     private final ActionRepository db;
     private final VideoService videos;
+    private final McpCoach coach;
+    private final ProgramTable table;
 
     McpDiary(
             WebReadService reads,
@@ -51,7 +53,11 @@ public class McpDiary {
             DiaryEditor editor,
             McpActions actions,
             ActionRepository db,
-            VideoService videos) {
+            VideoService videos,
+            McpCoach coach,
+            ProgramTable table) {
+        this.coach = coach;
+        this.table = table;
         this.analytics = analytics;
         this.editor = editor;
         this.actions = actions;
@@ -62,36 +68,44 @@ public class McpDiary {
         this.json = json;
     }
 
-    public Object call(UUID user, String name, JsonNode args, boolean write) {
+    /**
+     * Вызов инструмента. {@code athleteId} в аргументах — тренер читает или правит данные подопечного; без него —
+     * свои данные.
+     */
+    public Object call(UUID user, String name, JsonNode input, boolean write) {
         var access = db.access(user, false);
         if (!access.enabled()) throw new IllegalArgumentException();
+        var owner = coach.owner(user, name, input);
+        var args = McpCoach.withoutAthlete(input);
         McpTools.validate(name, args, write && access.writable());
         return switch (name) {
-            case "training_profile" -> profile(user);
-            case "list_programs" -> publicFields(reads.programs(user, null).programs());
-            case "get_program" -> program(user, args);
+            case "training_profile" -> profile(user, owner);
+            case "list_programs" -> publicFields(reads.programs(user, owner).programs());
+            case "get_program" -> program(user, owner, args);
+            case "program_table" ->
+                    table.view(user, owner, id(args, "programId"), args.path("week").asInt(0));
             case "calendar" ->
                     publicFields(
                             reads.timeline(
                                     user,
-                                    null,
+                                    owner,
                                     LocalDate.parse(args.get("from").asString()),
                                     LocalDate.parse(args.get("to").asString())));
-            case "get_workout" -> publicFields(reads.workout(user, null, id(args, "workoutId")));
+            case "get_workout" -> publicFields(reads.workout(user, owner, id(args, "workoutId")));
             case "search_exercises" ->
-                    search(user, args.get("query").asString().toLowerCase(Locale.ROOT));
+                    search(user, owner, args.get("query").asString().toLowerCase(Locale.ROOT));
             case "exercise_progress" ->
-                    progress(user, id(args, "exerciseId"), args.get("offset").asInt());
-            case "one_rep_maxes" -> reads.oneRepMaxes(user, null).oneRepMaxes();
+                    progress(user, owner, id(args, "exerciseId"), args.get("offset").asInt());
+            case "one_rep_maxes" -> reads.oneRepMaxes(user, owner).oneRepMaxes();
             case "apply_changes" -> actions.apply(user, id(args, "previewId"), false);
-            case "training_analysis" -> analytics.query(user, args);
-            case "max_history" -> reads.oneRepMaxHistory(user, null, id(args, "exerciseId"));
-            case "workout_comments" ->
-                    publicFields(reads.workout(user, null, id(args, "workoutId")).comments());
+            case "training_analysis" -> analytics.query(owner == null ? user : owner, args);
+            case "max_history" -> reads.oneRepMaxHistory(user, owner, id(args, "exerciseId"));
+            case "workout_comments" -> comments(user, owner, id(args, "workoutId"));
             case "my_videos" -> video(user, args, access.videos());
-            case "exercise_options" -> options(user, args);
+            case "exercise_options" -> options(user, owner, args);
             case "editor_guide" -> editor.guide();
-            case "preview_document" -> editor.preview(user, args);
+            case "preview_document" ->
+                    editor.preview(user, owner, coach.forAthlete(user, owner, args));
             case "preview_finish_live" -> editor.finish(user, args);
             case "coaching_context" ->
                     db.memory(user, args.get("kind").asString(), args.path("offset").asInt(0));
@@ -99,7 +113,12 @@ public class McpDiary {
             case "preview_memory" -> actions.memory(user, args);
             case "preview_undo" -> actions.undo(user, id(args, "actionId"));
             case "change_history" -> db.history(user, false);
-            default -> changes.preview(user, name, args);
+            case "coach_athletes" -> coach.athletes(user);
+            case McpCoach.SUMMARY ->
+                    coach.summary(user, owner, args.path("days").asInt(McpCoach.RECENT_DAYS));
+            case "preview_comment" ->
+                    coach.comment(user, owner, coach.forAthlete(user, owner, args));
+            default -> changes.preview(user, owner, name, coach.forAthlete(user, owner, args));
         };
     }
 
@@ -137,8 +156,24 @@ public class McpDiary {
         return page;
     }
 
-    private Object options(UUID user, JsonNode args) {
-        var catalog = reads.catalog(user, null);
+    /** Комментарии тренировки: кто написал — владелец тренировки, тренер или сам вызывающий. */
+    private Object comments(UUID user, UUID owner, UUID workoutId) {
+        var list = json.createArrayNode();
+        for (var comment : reads.workout(user, owner, workoutId).comments()) {
+            var author = comment.authorId() == null ? (owner == null ? user : owner) : comment.authorId();
+            ObjectNode item = json.valueToTree(comment.payload());
+            item.put("id", comment.id().toString())
+                    .put(
+                            "from",
+                            author.equals(user) ? "you" : owner == null ? "coach" : "athlete");
+            item.remove(Set.of("updatedAt", "videoDurationMs"));
+            list.add(item);
+        }
+        return list;
+    }
+
+    private Object options(UUID user, UUID owner, JsonNode args) {
+        var catalog = reads.catalog(user, owner);
         if (!args.has("exerciseId"))
             return Map.of(
                     "categories",
@@ -182,8 +217,8 @@ public class McpDiary {
                 .toList();
     }
 
-    private Object profile(UUID user) {
-        var profile = reads.profile(user, null).profile();
+    private Object profile(UUID user, UUID owner) {
+        var profile = reads.profile(user, owner).profile();
         if (profile == null) return Map.of();
         ObjectNode data = json.valueToTree(profile.payload());
         data.put("revision", profile.revision());
@@ -202,8 +237,8 @@ public class McpDiary {
         return data;
     }
 
-    private Object program(UUID user, JsonNode args) {
-        var plan = reads.program(user, null, id(args, "programId"));
+    private Object program(UUID user, UUID owner, JsonNode args) {
+        var plan = reads.program(user, owner, id(args, "programId"));
         int week = args.get("week").asInt();
         if (week == 0) return publicFields(plan);
         var weeks = plan.program().cycles().stream().flatMap(c -> c.weeks().stream()).toList();
@@ -211,8 +246,8 @@ public class McpDiary {
         return publicFields(Map.of("revision", plan.revision(), "week", weeks.get(week - 1)));
     }
 
-    private Object search(UUID user, String query) {
-        return reads.catalog(user, null).exercises().stream()
+    private Object search(UUID user, UUID owner, String query) {
+        return reads.catalog(user, owner).exercises().stream()
                 .filter(e -> e.name().toLowerCase(Locale.ROOT).contains(query))
                 .limit(SEARCH_LIMIT)
                 .map(
@@ -227,10 +262,10 @@ public class McpDiary {
                 .toList();
     }
 
-    private Object progress(UUID user, UUID exercise, int offset) {
+    private Object progress(UUID user, UUID owner, UUID exercise, int offset) {
         if (offset > WebReadService.MAX_HISTORY_OFFSET) throw new IllegalArgumentException();
         return reads
-                .history(user, null, exercise, WebReadService.MAX_HISTORY_LIMIT, offset)
+                .history(user, owner, exercise, WebReadService.MAX_HISTORY_LIMIT, offset)
                 .entries()
                 .stream()
                 .map(entry -> Map.of("session", entry, "volumeKg", volume(entry)))

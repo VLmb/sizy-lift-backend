@@ -154,9 +154,12 @@ public class SyncPushService {
         return push(callerId, item, generated, false);
     }
 
-    /** MCP сохраняет только показанную ревизию, без разрешения конфликтов по часам. */
+    /**
+     * MCP сохраняет только показанную ревизию, без разрешения конфликтов по часам. {@code ownerId} — тренер пишет
+     * данные подопечного; права проверяются так же, как у записи с сайта.
+     */
     public ItemResult pushIfUnchanged(UUID callerId, Item item) {
-        if (item.ownerId() != null || item.deleted() && item.baseRevision() == 0) throw new IllegalArgumentException();
+        if (item.deleted() && item.baseRevision() == 0) throw new IllegalArgumentException();
         return push(callerId, item, false, true);
     }
 

@@ -38,6 +38,7 @@ public class DiaryEditor {
                     "loadPlan",
                     "exerciseName",
                     "exerciseShortName");
+    private static final String PROGRAM = "program";
     private static final List<String> LEVELS =
             List.of("cycles", "weeks", "workouts", "blocks", "exercises", "sets");
     private final ObjectMapper json;
@@ -104,16 +105,19 @@ public class DiaryEditor {
                 input,
                 "athlete_profile",
                 current.id(),
+                null,
                 current.revision(),
                 false,
                 data);
     }
 
-    Object preview(UUID user, JsonNode input) {
+    /** {@code owner} — подопечный: тренер правит только программы, свои или их копии. */
+    Object preview(UUID user, UUID owner, JsonNode input) {
         String kind = input.get("kind").asString();
+        if (owner != null && !kind.equals(PROGRAM)) throw new IllegalArgumentException();
         boolean create = !input.has("id");
         boolean copy = input.path("copy").asBoolean(false);
-        if (copy && (create || !kind.equals("program"))
+        if (copy && (create || !kind.equals(PROGRAM))
                 || create != input.has("document")
                 || create == input.has("revision")
                 || !create && !copy && !input.has("operations")
@@ -125,7 +129,7 @@ public class DiaryEditor {
             rejectLocked(input.get("document"));
             doc = (ObjectNode) input.get("document").deepCopy();
         } else {
-            doc = load(user, kind, target, revision);
+            doc = load(user, owner, kind, target, revision, !copy);
             if (input.has("operations"))
                 for (var operation : input.get("operations")) patch(doc, operation);
         }
@@ -135,7 +139,7 @@ public class DiaryEditor {
             target = UUID.randomUUID();
             revision = 0;
         }
-        normalize(user, kind, doc, copy, create);
+        normalize(user, owner, kind, doc, copy, create);
         var details = (ObjectNode) input.deepCopy();
         if (create) {
             details.set("document", doc.deepCopy());
@@ -143,25 +147,33 @@ public class DiaryEditor {
                     .remove(Set.of("recordEvents", "planSetSnapshots"));
         }
         return actions.preview(
-                user, "preview_document", details, kind, target, revision, false, doc);
+                user, "preview_document", details, kind, target, owner, revision, false, doc);
     }
 
     Object finish(UUID user, JsonNode input) {
         var key = id(input, "id");
-        var doc = load(user, "live", key, input.get("revision").asLong());
+        var doc = load(user, null, "live", key, input.get("revision").asLong(), false);
         doc.set("completedAt", input.get("completedAt"));
         doc.set("quality", input.get("quality"));
-        normalize(user, "workout", doc, false, true);
+        normalize(user, null, "workout", doc, false, true);
         var details = (ObjectNode) input.deepCopy();
         details.set("workout", doc);
-        return actions.preview(user, McpActions.FINISH, details, "workout", key, 0, false, doc);
+        return actions.preview(
+                user, McpActions.FINISH, details, "workout", key, null, 0, false, doc);
     }
 
-    private ObjectNode load(UUID user, String kind, UUID target, long revision) {
+    /**
+     * Документ показанной ревизии. Программу подопечного тренер меняет, только если сам её написал
+     * ({@code edit}); копировать можно любую.
+     */
+    private ObjectNode load(
+            UUID user, UUID owner, String kind, UUID target, long revision, boolean edit) {
         if (revision <= 0) throw new IllegalArgumentException();
         switch (kind) {
-            case "program" -> {
-                var response = reads.program(user, null, target);
+            case PROGRAM -> {
+                var response = reads.program(user, owner, target);
+                if (owner != null && edit && !user.equals(response.authorId()))
+                    throw new IllegalArgumentException();
                 if (revision == response.revision()) return json.valueToTree(response.program());
             }
             case "workout" -> {
@@ -231,7 +243,8 @@ public class DiaryEditor {
         return i;
     }
 
-    private void normalize(UUID user, String kind, ObjectNode doc, boolean copy, boolean create) {
+    private void normalize(
+            UUID user, UUID owner, String kind, ObjectNode doc, boolean copy, boolean create) {
         doc.put("updatedAt", clock.instant().toString());
         if (kind.equals("exercise")) {
             if (!doc.has("isSbd")) doc.put("isSbd", false);
@@ -244,9 +257,9 @@ public class DiaryEditor {
             return;
         }
         var catalog =
-                reads.catalog(user, null).exercises().stream()
+                reads.catalog(user, owner).exercises().stream()
                         .collect(Collectors.toMap(CatalogExercise::id, e -> e));
-        boolean plan = kind.equals("program");
+        boolean plan = kind.equals(PROGRAM);
         normalizeRows(doc, plan ? 0 : 3, plan, copy, catalog);
         if (plan) {
             check(doc, ProgramPayloadV1.class);
