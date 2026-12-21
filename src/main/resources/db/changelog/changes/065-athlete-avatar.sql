@@ -7,3 +7,5 @@ CREATE TABLE sizylift.athlete_avatar (
     version uuid NOT NULL,
     jpeg bytea CHECK (octet_length(jpeg) BETWEEN 1 AND 2097152)
 );
+
+--rollback DROP TABLE sizylift.athlete_avatar;
