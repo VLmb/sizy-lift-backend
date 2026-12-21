@@ -128,7 +128,7 @@ public class WorkoutPhotoService {
         }
     }
 
-    private static Dimensions jpegDimensions(byte[] bytes) {
+    static Dimensions jpegDimensions(byte[] bytes) {
         try (var stream = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
             var readers = ImageIO.getImageReaders(stream);
             if (!readers.hasNext()) throw invalidPhoto();
@@ -156,6 +156,6 @@ public class WorkoutPhotoService {
         return new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Invalid JPEG photo");
     }
 
-    private record Dimensions(int width, int height) {
+    record Dimensions(int width, int height) {
     }
 }
