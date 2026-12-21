@@ -81,3 +81,11 @@ FitNotes, экспорт самого Sizy) разбираются на устр
 `com.sizylift.backend.historyimport`: `HistoryImportService` (проверки, вызов модели, разбор ответа),
 `HistoryImportPrompts`, `DeepSeekHistoryModel` (один ответ без потока, рассуждения выключены, `temperature 0`),
 `HistoryImportRepository` (лимит). Тест — `HistoryImportApiTest`.
+
+### Сопоставление упражнений
+
+После локального поиска приложение передаёт в `POST /api/v2/history-imports/matches` массив
+`exercises` до 64 пар `name` и `resultType`. Сервер добавляет системный каталог без частных
+упражнений и использует общий лимит запросов. Ответ `matches` содержит индекс `source` с нуля,
+`status` (equivalent, ambiguous, variation, unknown) и до трёх UUID `candidates`.
+Индексы проверяются до перевода в UUID. Модель не меняет дневник.
