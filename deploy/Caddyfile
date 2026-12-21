@@ -45,3 +45,40 @@ pwa.sizylab.ru {
 www.{$WEB_DOMAIN} {
 	redir https://{$WEB_DOMAIN}{uri} permanent
 }
+
+# Sizy Food
+food.sizylab.ru {
+	# OAuth discovery for the public Food MCP endpoint (RFC 8414).
+	handle /.well-known/oauth-authorization-server/auth/realms/sizy-food {
+		header Content-Type application/json
+		header Cache-Control no-store
+		respond `{"issuer":"https://food.sizylab.ru/auth/realms/sizy-food","authorization_endpoint":"https://food.sizylab.ru/auth/realms/sizy-food/protocol/openid-connect/auth","token_endpoint":"https://food.sizylab.ru/auth/realms/sizy-food/protocol/openid-connect/token","jwks_uri":"https://food.sizylab.ru/auth/realms/sizy-food/protocol/openid-connect/certs","revocation_endpoint":"https://food.sizylab.ru/auth/realms/sizy-food/protocol/openid-connect/revoke","scopes_supported":["openid","email","offline_access"],"response_types_supported":["code"],"grant_types_supported":["authorization_code","refresh_token"],"token_endpoint_auth_methods_supported":["client_secret_post","client_secret_basic"],"code_challenge_methods_supported":["S256"]}` 200
+	}
+
+	# Only reduce the exact stale ChatGPT request. Keycloak still validates PKCE, client and redirect.
+	@foodLegacyChatGPT {
+		method GET
+		path /auth/realms/sizy-food/protocol/openid-connect/auth
+		query client_id=sizy-food-chatgpt
+		query redirect_uri=https://chatgpt.com/connector_platform_oauth_redirect
+		query "scope=openid email offline_access basic acr profile microprofile-jwt phone service_account web-origins address organization roles"
+	}
+	uri @foodLegacyChatGPT query scope "openid email offline_access"
+
+	@oidc path /auth/realms/sizy-food /auth/realms/sizy-food/* /auth/resources/*
+	handle @oidc {
+		reverse_proxy sizy-food-oidc:8080
+	}
+
+	@foodApi path /mcp /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/mcp /api/v2/mcp/sync
+	handle @foodApi {
+		request_body {
+			max_size 16MB
+		}
+		reverse_proxy sizy-food-api:8787
+	}
+
+	handle {
+		reverse_proxy sizy-food-web:80
+	}
+}
