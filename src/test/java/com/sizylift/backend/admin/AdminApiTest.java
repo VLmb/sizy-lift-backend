@@ -34,8 +34,47 @@ class AdminApiTest extends PostgresIntegrationTest {
     @MockitoBean FoodDirectory foodDirectory;
 
     @Test
+    void publicFunnelCountsUniqueVisitorsAndIgnoresRetries() throws Exception {
+        var visitor = UUID.randomUUID();
+        var date = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Moscow"));
+        var today = date.toString();
+        jdbc.update("""
+                INSERT INTO sizylift.funnel_event (id, visitor, device, event, source, campaign, content, occurred_at)
+                VALUES (?, ?, 'IOS', 'VIEW', 'vk', 'test', 'clip', now() - interval '1 day')
+                """, UUID.randomUUID(), visitor);
+        for (var event : List.of("VIEW", "GUIDE", "GUIDE_VIEW", "DIARY", "DIARY", "PLAY", "EXIT")) {
+            var body = """
+                    {"id":"%s","visitor":"%s","event":"%s","device":"IOS","source":"vk",
+                     "campaign":"test","content":"clip","second":%s}
+                    """.formatted(UUID.randomUUID(), visitor, event, event.equals("EXIT") ? "11" : "null");
+            for (int attempt = 0; attempt < 2; attempt++) {
+                mvc.perform(post("/api/v2/funnel").contentType("application/json").content(body))
+                        .andExpect(status().isNoContent());
+            }
+        }
+        mvc.perform(post("/api/v2/funnel").contentType("application/json").content("{}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(ROOT + "/funnel").with(admin()).param("from", today).param("to", today)
+                        .param("source", "vk").param("device", "IOS"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].visitors").value(1))
+                .andExpect(jsonPath("$[0].views").value(2)).andExpect(jsonPath("$[0].opened").value(1))
+                .andExpect(jsonPath("$[0].diary").value(2)).andExpect(jsonPath("$[0].converted").value(1))
+                .andExpect(jsonPath("$[0].last_second").value(11))
+                .andExpect(jsonPath("$[1].current_period").value(false))
+                .andExpect(jsonPath("$[1].converted").value(0))
+                .andExpect(jsonPath("$[2].device").value("IOS"))
+                .andExpect(jsonPath("$[3].day").value(today))
+                .andExpect(jsonPath("$[4].content").value("clip"));
+        mvc.perform(get(ROOT + "/funnel").with(admin()).param("from", today).param("to", today)
+                        .param("campaign", "other"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get(ROOT + "/funnel").with(admin()).param("from", today).param("to", date.minusDays(1).toString()))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void everyAdministrativeReadRejectsOrdinaryUsersAndRolesFromAnotherClient() throws Exception {
-        for (var path : List.of("/access", "/overview", "/users", "/users/id", "/metrics", "/containers", "/containers/id/logs",
+        for (var path : List.of("/funnel", "/access", "/overview", "/users", "/users/id", "/metrics", "/containers", "/containers/id/logs",
                 "/food/users", "/food/users/id", "/food/metrics", "/food/overview", "/food/containers", "/food/containers/id/logs")) {
             mvc.perform(get(ROOT + path).with(jwt())).andExpect(status().isForbidden());
             mvc.perform(get(ROOT + path).with(jwt().jwt(token -> token.claim("azp", "sizylift-web")
