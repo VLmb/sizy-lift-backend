@@ -191,3 +191,6 @@ databaseChangeLog:
   - include:
       file: changes/065-athlete-avatar.sql
       relativeToChangelogFile: true
+  - include:
+      file: changes/066-funnel.sql
+      relativeToChangelogFile: true

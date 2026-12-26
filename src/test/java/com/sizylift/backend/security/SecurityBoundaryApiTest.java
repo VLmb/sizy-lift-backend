@@ -47,12 +47,12 @@ class SecurityBoundaryApiTest extends PostgresIntegrationTest {
                     var concrete = path.replaceAll("\\{[^}]+}", UUID.randomUUID().toString());
                     var route = method.name() + " " + path;
                     var open = PUBLIC_INVITE.equals(route);
-                    // Анонимный отзыв проходит без токена и сразу проверяет тело: пустой — 400, без сессии и куки.
-                    var feedback = PUBLIC_FEEDBACK.equals(route);
+                    // Анонимный POST проходит без токена и сразу проверяет тело: пустой — 400, без сессии и куки.
+                    var publicPost = PUBLIC_FEEDBACK.equals(route) || "POST /api/v2/funnel".equals(route);
                     var standards = PUBLIC_STANDARDS.equals(route);
                     var result = mvc.perform(request(HttpMethod.valueOf(method.name()), concrete)
                                     .contentType(MediaType.APPLICATION_JSON).content("{}"))
-                            .andExpect(open ? status().isNotFound() : feedback ? status().isBadRequest()
+                            .andExpect(open ? status().isNotFound() : publicPost ? status().isBadRequest()
                                     : standards ? status().isOk() : status().isUnauthorized())
                             .andExpect(header().doesNotExist("Set-Cookie"))
                             .andReturn();

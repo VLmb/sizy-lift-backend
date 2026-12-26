@@ -7,6 +7,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
 import com.sizylift.backend.feedback.controller.FeedbackController;
+import com.sizylift.backend.funnel.controller.FunnelController;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletException;
@@ -34,7 +35,7 @@ final class ApiBodyLimitFilter extends OncePerRequestFilter {
             throws IOException, ServletException {
         var limit = switch (request.getRequestURI()) {
             case PUBLICATION_PATH, McpSecurity.PATH -> PUBLICATION_BYTES;
-            case FeedbackController.PATH -> FEEDBACK_BYTES;
+            case FeedbackController.PATH, FunnelController.PATH -> FEEDBACK_BYTES;
             default -> API_BYTES;
         };
         if (request.getContentLengthLong() > limit) {
