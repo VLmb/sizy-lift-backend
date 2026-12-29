@@ -14,6 +14,7 @@ import java.util.UUID;
 
 import com.sizylift.backend.publication.entity.LiftClass;
 import com.sizylift.backend.publication.service.AggregateType;
+import com.sizylift.backend.web.dto.WebDtos.BodyWeight;
 import com.sizylift.backend.web.dto.WebDtos.CatalogExercise;
 import com.sizylift.backend.web.dto.WebDtos.HistoryEntry;
 import com.sizylift.backend.web.dto.WebDtos.ExerciseUsageDay;
@@ -90,6 +91,16 @@ public class WebReadRepository {
                 ON a.user_id = o.user_id AND a.type = ? AND a.aggregate_id = o.exercise_id AND NOT a.deleted
             WHERE o.user_id = ?
             ORDER BY o.exercise_id
+            """;
+    /** Одного дня может быть две записи с разными id: побеждает последняя правка, как в приложении одна на день. */
+    private static final String SELECT_BODY_WEIGHTS = """
+            SELECT DISTINCT ON (w.measured_on) w.id, w.measured_on, w.weight_grams, w.note, w.created_at, w.updated_at,
+                   a.revision
+            FROM sizylift.body_weight w
+            JOIN sizylift.published_aggregate a
+                ON a.user_id = w.user_id AND a.type = ? AND a.aggregate_id = w.id AND NOT a.deleted
+            WHERE w.user_id = ?
+            ORDER BY w.measured_on, w.updated_at DESC, w.id
             """;
     private static final String SELECT_RECENT_WORKOUTS = """
             SELECT w.id, w.workout_date, w.title, w.completed_at
@@ -206,6 +217,14 @@ public class WebReadRepository {
         return jdbc.query(SELECT_ONE_REP_MAXES, (row, n) -> new OneRepMax(uuid(row, "exercise_id"),
                 row.getInt("weight_grams"), row.getObject("achieved_on", LocalDate.class), instant(row, "updated_at"),
                 row.getLong("revision")), AggregateType.ONE_REP_MAX, owner);
+    }
+
+    /** Взвешивания от ранних к поздним, одно на день. */
+    public List<BodyWeight> bodyWeights(UUID owner) {
+        return jdbc.query(SELECT_BODY_WEIGHTS, (row, n) -> new BodyWeight(uuid(row, "id"),
+                row.getObject("measured_on", LocalDate.class), row.getInt("weight_grams"), row.getString("note"),
+                instant(row, "created_at"), instant(row, "updated_at"), row.getLong("revision")),
+                AggregateType.BODY_WEIGHT, owner);
     }
 
     /** Последние тренировки с упражнением и его выполненные подходы, новые сначала. */

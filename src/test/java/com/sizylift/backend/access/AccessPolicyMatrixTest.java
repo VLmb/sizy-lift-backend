@@ -28,8 +28,10 @@ class AccessPolicyMatrixTest extends PostgresIntegrationTest {
     /** Тренер пишет за подопечного свои программы и свои комментарии; переносы — только подопечный. */
     static final List<String> COACH_WRITES = List.of("program", "workout_comment");
     static final List<String> HEALTH_TYPES = List.of("injury", "contraindication");
-    /** Медали за нормативы и журнал веса тренер не видит никогда (docs/coaching.md, docs/sync.md). */
-    static final List<String> OWNER_ONLY = List.of("achievement", "body_weight");
+    /** Медали за нормативы тренер не видит никогда (docs/coaching.md, docs/sync.md). */
+    static final List<String> OWNER_ONLY = List.of("achievement");
+    /** Журнал веса тренер читает по запросу, но в ленту не получает (docs/sync.md, «Вес тела»). */
+    static final List<String> ON_REQUEST = List.of("body_weight");
 
     enum Role {
         /** Сам подопечный. */
@@ -71,7 +73,8 @@ class AccessPolicyMatrixTest extends PostgresIntegrationTest {
         assertThat(access.readableOwners(caller, type).contains(world.athlete())).as("readable owners")
                 .isEqualTo(expectedRead(role, type, healthAccess));
         assertThat(access.recipients(world.athlete(), type).contains(caller)).as("fan-out")
-                .isEqualTo(expectedRead(role, type, healthAccess));
+                .isEqualTo(expectedRead(role, type, healthAccess)
+                        && (role == Role.OWNER || !ON_REQUEST.contains(type)));
         assertThat(access.canWrite(caller, world.athlete(), type, null, false)).as("create")
                 .isEqualTo(role == Role.OWNER || role == Role.ACTIVE_COACH && COACH_WRITES.contains(type));
         assertThat(access.canWrite(caller, world.athlete(), type, null, true)).as("edit owner's aggregate")

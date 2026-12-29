@@ -106,6 +106,19 @@
 - Права — как у `GET /one-rep-maxes`: без права чтения `404`; нет истории — пустой `entries`.
 - Таблица `one_rep_max_history` (changeset `023`). Проверки — `OneRepMaxHistoryApiTest`.
 
+### `GET /api/v2/web/body-weights?ownerId=`
+
+Журнал веса тела, от ранних дней к поздним, одна запись на день:
+
+```json
+{ "ownerId": "…", "bodyWeights": [ { "id": "…", "measuredOn": "2026-12-03", "weightGrams": 82400, "note": "утром",
+  "createdAt": "…", "updatedAt": "…", "revision": 12 } ] }
+```
+
+- Права: владелец и его действующий тренер, иначе `404`. Разрешение на травмы не нужно.
+- Запись — агрегат `body_weight` через `POST /api/v2/sync/push`, только владелец (docs/sync.md, «Вес тела»).
+- Проверки — `BodyWeightApiTest`.
+
 ### `GET /api/v2/web/exercises/{exerciseId}/history?ownerId=&limit=5&offset=0`
 
 Последние тренировки с упражнением (новые сначала, `limit` 1–20, `offset` 0–100000) и их выполненные подходы:

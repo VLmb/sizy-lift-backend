@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Журнал веса тела (docs/sync.md, «Вес тела»): только sync v2, только владельцу. */
+/** Журнал веса тела (docs/sync.md, «Вес тела»): только sync v2, в ленту — только владельцу. */
 @SpringBootTest
 @AutoConfigureMockMvc
 class BodyWeightSyncApiTest extends PostgresIntegrationTest {
@@ -137,9 +137,9 @@ class BodyWeightSyncApiTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void coachNeverSeesTheJournal() {
-        assertThat(AccessPolicy.COACH_VISIBLE).doesNotContain("body_weight");
-        assertThat(AccessPolicy.HEALTH).doesNotContain("body_weight");
+    void coachFeedDoesNotCarryTheJournal() {
+        assertThat(AccessPolicy.coachVisibleTypes(true)).doesNotContain("body_weight");
+        assertThat(AccessPolicy.coachReadableTypes(false)).contains("body_weight");
     }
 
     private Map<String, Object> withId(Map<String, Object> item) {
