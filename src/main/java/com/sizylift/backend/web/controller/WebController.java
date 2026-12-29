@@ -66,6 +66,12 @@ public class WebController {
         return reads.oneRepMaxHistory(userId(jwt), ownerId, exerciseId);
     }
 
+    @GetMapping("/body-weights")
+    public BodyWeightListResponse bodyWeights(@AuthenticationPrincipal Jwt jwt,
+                                              @RequestParam(required = false) UUID ownerId) {
+        return reads.bodyWeights(userId(jwt), ownerId);
+    }
+
     @GetMapping("/exercises/{exerciseId}/history")
     public ExerciseHistoryResponse history(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID exerciseId,
                                            @RequestParam(required = false) UUID ownerId,

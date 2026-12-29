@@ -101,6 +101,13 @@ public class WebReadService {
                 .toList());
     }
 
+    /** Журнал веса тела: свой или подопечного (docs/web.md). */
+    @Transactional(readOnly = true)
+    public BodyWeightListResponse bodyWeights(UUID caller, UUID owner) {
+        var target = readable(caller, owner, AggregateType.BODY_WEIGHT);
+        return new BodyWeightListResponse(target, repository.bodyWeights(target));
+    }
+
     @Transactional(readOnly = true)
     public ExerciseHistoryResponse history(UUID caller, UUID owner, UUID exerciseId, int limit, int offset) {
         var target = readable(caller, owner, AggregateType.WORKOUT);

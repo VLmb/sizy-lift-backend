@@ -63,6 +63,14 @@ public final class WebDtos {
     public record OneRepMaxListResponse(UUID ownerId, List<OneRepMax> oneRepMaxes) {
     }
 
+    /** Взвешивание журнала веса тела; {@code createdAt} нужен сайту, чтобы вернуть его при правке. */
+    public record BodyWeight(UUID id, LocalDate measuredOn, int weightGrams, String note, Instant createdAt,
+                             Instant updatedAt, long revision) {
+    }
+
+    public record BodyWeightListResponse(UUID ownerId, List<BodyWeight> bodyWeights) {
+    }
+
     /** Точка истории 1ПМ; {@code recordedAt} — когда сервер принял значение. */
     public record OneRepMaxHistoryEntry(int weightGrams, LocalDate achievedOn, Instant recordedAt) {
     }

@@ -75,8 +75,8 @@ public class CoachingController {
     @GetMapping(PUBLIC_INVITE_PATH)
     public PublicInviteResponse publicInvite(@PathVariable String token) {
         var invite = coaching.publicPreview(token);
-        return new PublicInviteResponse(invite.coachName(), sorted(AccessPolicy.COACH_VISIBLE),
-                sorted(AccessPolicy.coachVisibleTypes(true)), invite.program());
+        return new PublicInviteResponse(invite.coachName(), sorted(AccessPolicy.coachReadableTypes(false)),
+                sorted(AccessPolicy.coachReadableTypes(true)), invite.program());
     }
 
     @GetMapping("/links/{linkId}/card")
@@ -112,7 +112,8 @@ public class CoachingController {
         userId(jwt);
         var invite = coaching.preview(token);
         return new InvitePreviewResponse(invite.coachId(), coaching.displayName(invite.coachId()),
-                invite.expiresAt(), sorted(AccessPolicy.COACH_VISIBLE), sorted(AccessPolicy.coachVisibleTypes(true)));
+                invite.expiresAt(), sorted(AccessPolicy.coachReadableTypes(false)),
+                sorted(AccessPolicy.coachReadableTypes(true)));
     }
 
     @GetMapping("/invites")

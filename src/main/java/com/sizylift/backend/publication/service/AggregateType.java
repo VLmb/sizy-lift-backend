@@ -21,7 +21,7 @@ public final class AggregateType {
     public static final String STANDALONE_WORKOUT = "standalone_workout";
     /** Медаль за разрядный норматив; только sync v2, только владельцу (docs/sync.md, «Медали»). */
     public static final String ACHIEVEMENT = "achievement";
-    /** Запись журнала веса тела; только sync v2, только владельцу (docs/sync.md, «Вес тела»). */
+    /** Запись журнала веса тела; только sync v2, в ленту — только владельцу (docs/sync.md, «Вес тела»). */
     public static final String BODY_WEIGHT = "body_weight";
 
     /** Типы публикации v1: старое приложение других не шлёт, а правила новых типов есть только в sync v2. */

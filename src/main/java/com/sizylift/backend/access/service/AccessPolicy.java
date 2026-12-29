@@ -29,6 +29,11 @@ public class AccessPolicy {
             AggregateType.EXERCISE, AggregateType.ATHLETE_PROFILE, AggregateType.ONE_REP_MAX,
             AggregateType.WORKOUT_RESCHEDULE, AggregateType.WORKOUT_COMMENT, AggregateType.STANDALONE_WORKOUT,
             AggregateType.PROGRAM_DECISION);
+    /**
+     * Что тренер читает по запросу с сайта, но не получает в ленту: журнал веса тела. Приложение тренера чужой
+     * журнал не показывает, хранить его копию на телефоне незачем (docs/sync.md, «Вес тела»).
+     */
+    public static final Set<String> COACH_ON_REQUEST = Set.of(AggregateType.BODY_WEIGHT);
     /** Травмы и противопоказания — только с разрешения подопечного. */
     public static final Set<String> HEALTH = Set.of(AggregateType.INJURY, AggregateType.CONTRAINDICATION);
     /**
@@ -76,14 +81,14 @@ public class AccessPolicy {
         }
         return relations.activeCoachOf(owner)
                 .filter(relation -> relation.coachId().equals(caller))
-                .filter(relation -> coachSees(relation, type))
+                .filter(relation -> coachReads(relation, type))
                 .isPresent();
     }
 
     /** Чьи данные этого типа видит {@code caller}: он сам и активные подопечные. */
     public List<UUID> readableOwners(UUID caller, String type) {
         return Stream.concat(Stream.of(caller), relations.activeAthletesOf(caller).stream()
-                        .filter(relation -> coachSees(relation, type))
+                        .filter(relation -> coachReads(relation, type))
                         .map(CoachingRelation::athleteId))
                 .toList();
     }
@@ -104,7 +109,14 @@ public class AccessPolicy {
         return relations.activeCoachOf(owner).map(CoachingRelation::coachId);
     }
 
-    /** Типы, которые тренер видит при текущем разрешении на травмы. */
+    /** Всё, что тренер увидит у подопечного, — для приглашения: лента и чтение по запросу. */
+    public static Set<String> coachReadableTypes(boolean healthAccess) {
+        var types = new HashSet<>(coachVisibleTypes(healthAccess));
+        types.addAll(COACH_ON_REQUEST);
+        return Set.copyOf(types);
+    }
+
+    /** Типы, которые тренер получает в ленту при текущем разрешении на травмы. */
     public static Set<String> coachVisibleTypes(boolean healthAccess) {
         if (!healthAccess) {
             return COACH_VISIBLE;
@@ -116,6 +128,10 @@ public class AccessPolicy {
 
     private boolean isActiveCoach(UUID caller, UUID owner) {
         return relations.activeCoachOf(owner).filter(relation -> relation.coachId().equals(caller)).isPresent();
+    }
+
+    private static boolean coachReads(CoachingRelation relation, String type) {
+        return COACH_ON_REQUEST.contains(type) || coachSees(relation, type);
     }
 
     private static boolean coachSees(CoachingRelation relation, String type) {
