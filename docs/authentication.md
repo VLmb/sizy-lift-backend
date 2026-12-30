@@ -106,15 +106,18 @@ cookie удаляется при закрытии браузера. Мобиль
 Локально — `docker compose down --volumes`.
 
 Refresh token ротируется: каждое обновление возвращает новый refresh token. Старый
-допускается ещё **один** раз (`refreshTokenMaxReuse: 1`), дальше — `invalid_grant`
+допускается ещё **20** раз (`refreshTokenMaxReuse: 20`), дальше — `invalid_grant`
 («Maximum allowed refresh token reuse exceeded»). Запас нужен для обрыва связи: Keycloak
 уже выдал новый токен, а ответ до PWA или телефона не дошёл (сеть пропала, страницу
 перезагрузили). Без запаса следующая попытка со старым токеном завершала сессию и
-просила войти снова (PWA-06). Клиент по-прежнему сериализует обновление (один запрос
+просила войти снова (PWA-06). Одного повтора мало: при смене сети (VPN) теряются два ответа
+подряд, и третья попытка выводила из аккаунта. Счётчик обнуляется, как только использован
+новый токен, а все прежние после этого отклоняются («Stale token»), поэтому запас действует
+только до первого удачного обновления. Клиент по-прежнему сериализует обновление (один запрос
 за раз) и сохраняет новый refresh token до использования access token.
 
 В production: **Realm settings → Tokens → Refresh tokens** — *Revoke Refresh Token*
-включён, *Refresh Token Max Reuse* = 1. Локально — `docker compose down --volumes`.
+включён, *Refresh Token Max Reuse* = 20. Локально — `docker compose down --volumes`.
 
 ### Что делает мобильное приложение (реализовано в `VLmb/sizy-lift-app`, `docs/authentication.md`)
 
