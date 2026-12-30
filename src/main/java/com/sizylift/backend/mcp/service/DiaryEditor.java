@@ -36,6 +36,7 @@ public class DiaryEditor {
                     "originalExerciseId",
                     "originalExerciseName",
                     "loadPlan",
+                    "slot",
                     "exerciseName",
                     "exerciseShortName");
     private static final String PROGRAM = "program";

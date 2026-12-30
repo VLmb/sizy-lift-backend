@@ -32,7 +32,8 @@ public class McpDiary {
                     "averageHeartRateBpm",
                     "maximumHeartRateBpm",
                     "techniqueVideoId",
-                    "loadPlan");
+                    "loadPlan",
+                    "slot");
     private final WebReadService reads;
     private final McpChanges changes;
     private final ObjectMapper json;

@@ -77,6 +77,8 @@ public class ProgramTable {
             PlannedWorkout workout, ProgramPayloadV1.Exercise exercise, String path, boolean replaced) {}
 
     private static final class Slot {
+        /** Место из программы (docs/exercise-slots.md); без чередования — {@code null}. */
+        UUID id;
         final UUID exerciseId;
         final String name;
         final String group;
@@ -121,28 +123,35 @@ public class ProgramTable {
     /** Тот же разбор, что у таблицы сайта (program-table.ts, programTable). */
     private static List<Day> layout(List<IndexedWeek> weeks) {
         var days = new ArrayList<Day>();
+        var ordered = weeks.stream().map(week -> ordered(week.week())).toList();
+        var places = places(ordered);
         for (int col = 0; col < weeks.size(); col++) {
             var indexed = weeks.get(col);
-            var ordered = new ArrayList<>(indexed.week().workouts());
-            ordered.sort(
-                    Comparator.comparing(PlannedWorkout::workoutDate)
-                            .thenComparing(PlannedWorkout::position));
-            for (int index = 0; index < ordered.size(); index++) {
+            for (int index = 0; index < ordered.get(col).size(); index++) {
                 if (days.size() <= index) days.add(new Day(weeks.size()));
-                var workout = ordered.get(index);
+                var workout = ordered.get(col).get(index);
                 var path =
                         indexed.path()
                                 + "/workouts/"
                                 + indexed.week().workouts().indexOf(workout);
-                place(days.get(index), col, workout, path);
+                place(days.get(index), col, workout, path, places.get(index));
             }
         }
         return days;
     }
 
+    private static List<PlannedWorkout> ordered(ProgramPayloadV1.Week week) {
+        return week.workouts().stream()
+                .sorted(
+                        Comparator.comparing(PlannedWorkout::workoutDate)
+                                .thenComparing(PlannedWorkout::position))
+                .toList();
+    }
+
     private record Flat(ProgramPayloadV1.Exercise exercise, String path, String group) {}
 
-    private static void place(Day day, int col, PlannedWorkout workout, String path) {
+    private static void place(
+            Day day, int col, PlannedWorkout workout, String path, Map<UUID, Set<UUID>> places) {
         day.workouts[col] = workout;
         var flat = new ArrayList<Flat>();
         for (int b = 0; b < workout.blocks().size(); b++) {
@@ -160,21 +169,28 @@ public class ProgramTable {
         }
         for (int position = 0; position < flat.size(); position++) {
             var item = flat.get(position);
-            var exerciseId = item.exercise().exerciseId();
+            var exercise = item.exercise();
+            var exerciseId = exercise.exerciseId();
+            var place = placeId(exercise, flat, places);
             var slot =
                     day.slots.stream()
-                            .filter(s -> s.exerciseId.equals(exerciseId) && s.cells[col] == null)
+                            .filter(
+                                    s ->
+                                            s.cells[col] == null
+                                                    && (place != null
+                                                            ? place.equals(s.id)
+                                                            : s.id == null
+                                                                    && s.exerciseId.equals(exerciseId)))
                             .findFirst()
                             .orElse(null);
-            boolean replaced = false;
-            if (slot == null && position < day.slots.size()) {
+            // Программы без мест: другое упражнение на том же месте дня — замена этой недели.
+            if (slot == null && place == null && position < day.slots.size()) {
                 var atPlace = day.slots.get(position);
-                if (atPlace.cells[col] == null
+                if (atPlace.id == null
+                        && atPlace.cells[col] == null
                         && flat.stream()
-                                .noneMatch(f -> f.exercise().exerciseId().equals(atPlace.exerciseId))) {
+                                .noneMatch(f -> f.exercise().exerciseId().equals(atPlace.exerciseId)))
                     slot = atPlace;
-                    replaced = true;
-                }
             }
             if (slot == null) {
                 slot =
@@ -183,10 +199,47 @@ public class ProgramTable {
                                 item.exercise().exerciseName(),
                                 item.group(),
                                 day.workouts.length);
+                slot.id = place;
                 day.slots.add(slot);
             }
-            slot.cells[col] = new Cell(workout, item.exercise(), item.path(), replaced);
+            slot.cells[col] =
+                    new Cell(workout, exercise, item.path(), !exerciseId.equals(slot.exerciseId));
         }
+    }
+
+    /**
+     * Место упражнения: записанное в программе или, если неделя сделана до чередования и места в ней нет, — то, где
+     * это упражнение стоит в других неделях дня.
+     */
+    private static UUID placeId(
+            ProgramPayloadV1.Exercise exercise, List<Flat> flat, Map<UUID, Set<UUID>> places) {
+        if (exercise.slot() != null) return exercise.slot().id();
+        return places.entrySet().stream()
+                .filter(place -> place.getValue().contains(exercise.exerciseId()))
+                .map(Map.Entry::getKey)
+                .filter(
+                        id ->
+                                flat.stream()
+                                        .map(item -> item.exercise().slot())
+                                        .noneMatch(slot -> slot != null && slot.id().equals(id)))
+                .findFirst()
+                .orElse(null);
+    }
+
+    /** Места каждого дня и упражнения, которые на них чередуются. */
+    private static List<Map<UUID, Set<UUID>>> places(List<List<PlannedWorkout>> weeks) {
+        var days = new ArrayList<Map<UUID, Set<UUID>>>();
+        for (var workouts : weeks)
+            for (int index = 0; index < workouts.size(); index++) {
+                if (days.size() <= index) days.add(new LinkedHashMap<>());
+                var day = days.get(index);
+                for (var block : workouts.get(index).blocks())
+                    for (var exercise : block.exercises())
+                        if (exercise.slot() != null)
+                            day.computeIfAbsent(exercise.slot().id(), id -> new HashSet<>())
+                                    .add(exercise.exerciseId());
+            }
+        return days;
     }
 
     private Execution execution(UUID caller, UUID owner, List<IndexedWeek> weeks, int week) {

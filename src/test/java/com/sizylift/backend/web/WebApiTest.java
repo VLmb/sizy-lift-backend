@@ -128,6 +128,37 @@ class WebApiTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void keepsTheSlotOfAlternatingExercises() throws Exception {
+        var programId = UUID.randomUUID();
+        publish(owner, "program", programId, 1, fixture("program"));
+        var read = body(call(owner, get("/api/v2/web/programs/" + programId)).andExpect(status().isOk()));
+        assertThat(firstExercise(read.get("program")).has("slot")).as("без чередования поля нет").isFalse();
+        var slotId = UUID.randomUUID();
+        var edited = (ObjectNode) read.get("program").deepCopy();
+        ((ObjectNode) firstExercise(edited)).putObject("slot").put("id", slotId.toString()).put("variant", 1);
+
+        var result = push(owner, item("program", programId, null, read.get("revision").asLong(), 1, edited));
+
+        assertThat(result.get("status").asString()).isEqualTo("accepted");
+        var after = body(call(owner, get("/api/v2/web/programs/" + programId)).andExpect(status().isOk()));
+        var slot = firstExercise(after.get("program")).get("slot");
+        assertThat(slot.get("id").asString()).isEqualTo(slotId.toString());
+        assertThat(slot.get("variant").asInt()).isEqualTo(1);
+
+        ((ObjectNode) firstExercise(edited)).put("fieldOfNewerClient", 1);
+        var newer = push(owner, item("program", programId, null, after.get("revision").asLong(), 2, edited));
+        assertThat(newer.get("status").asString()).as("незнакомое поле пропускается").isEqualTo("accepted");
+
+        ((ObjectNode) firstExercise(edited).get("slot")).remove("variant");
+        var broken = push(owner, item("program", programId, null, newer.get("revision").asLong(), 3, edited));
+        assertThat(broken.get("status").asString()).as("место без номера").isEqualTo("rejected");
+    }
+
+    private static JsonNode firstExercise(JsonNode program) {
+        return program.at("/cycles/0/weeks/0/workouts/0/blocks/0/exercises/0");
+    }
+
+    @Test
     void deletedProgramsAreNotListedOrReturned() throws Exception {
         var programId = UUID.randomUUID();
         publish(owner, "program", programId, 1, fixture("program"));

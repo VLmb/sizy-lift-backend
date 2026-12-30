@@ -11,9 +11,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -76,6 +78,32 @@ class CoachReworkStage2ApiTest extends CoachWorkspaceApiSupport {
         assertThat(notifications(athleteId)).as("тихий черновик").doesNotContain("program_updated");
 
         mvc.perform(get("/api/v2/coaching/invites/" + token + "/public")).andExpect(status().isGone());
+    }
+
+    /** Копия получает свои id строк, а место упражнения остаётся общим: иначе чередование распалось бы. */
+    @Test
+    void copyOfAProgramKeepsAlternatingExercisesInOneSlot() throws Exception {
+        var slot = UUID.randomUUID().toString();
+        var program = withFreshIds("program");
+        var workouts = (ArrayNode) program.at("/cycles/0/weeks/0/workouts");
+        var second = (ObjectNode) withFreshIds("program").at("/cycles/0/weeks/0/workouts/0");
+        second.put("workoutDate", "2026-10-16").put("position", 1);
+        workouts.add(second);
+        for (int variant = 0; variant < workouts.size(); variant++)
+            ((ObjectNode) workouts.get(variant).at("/blocks/0/exercises/0")).putObject("slot").put("id", slot)
+                    .put("variant", variant);
+        var template = UUID.randomUUID();
+        push(coach, item("program", template, null, 0, 1, program));
+
+        accept(invite(Map.of("programId", template)));
+
+        var id = programs(athleteId).get(0).get("id").asString();
+        var copy = body(call(coach, get("/api/v2/web/programs/" + id + "?ownerId=" + athleteId))).get("program");
+        assertThat(copy.at("/cycles/0/weeks/0/workouts").findValues("slot")).extracting(
+                node -> node.get("id").asString(), node -> node.get("variant").asInt())
+                .containsExactly(tuple(slot, 0), tuple(slot, 1));
+        assertThat(copy.at("/cycles/0/weeks/0/id").asString())
+                .isNotEqualTo(program.at("/cycles/0/weeks/0/id").asString());
     }
 
     @Test
