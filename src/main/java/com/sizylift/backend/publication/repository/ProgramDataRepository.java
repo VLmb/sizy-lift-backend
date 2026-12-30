@@ -14,6 +14,7 @@ import com.sizylift.backend.publication.dto.payload.ProgramPayloadV1.Cycle;
 import com.sizylift.backend.publication.dto.payload.ProgramPayloadV1.Exercise;
 import com.sizylift.backend.publication.dto.payload.ProgramPayloadV1.PlannedWorkout;
 import com.sizylift.backend.publication.dto.payload.ProgramPayloadV1.Set;
+import com.sizylift.backend.publication.dto.payload.ProgramPayloadV1.Slot;
 import com.sizylift.backend.publication.dto.payload.ProgramPayloadV1.Week;
 import com.sizylift.backend.publication.repository.Sql.Child;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -61,8 +62,9 @@ public class ProgramDataRepository {
             """;
     private static final String INSERT_EXERCISE = """
             INSERT INTO sizylift.planned_exercise (user_id, id, program_id, planned_block_id, position,
-                exercise_id, exercise_name, result_type, plan_comment, technique_video_id, load_plan)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                exercise_id, exercise_name, result_type, plan_comment, technique_video_id, load_plan,
+                slot_id, slot_variant)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
     private static final String INSERT_SET = """
             INSERT INTO sizylift.planned_set (user_id, id, program_id, planned_exercise_id, position, result_type,
@@ -93,7 +95,7 @@ public class ProgramDataRepository {
             """;
     private static final String SELECT_EXERCISES = """
             SELECT id, planned_block_id, position, exercise_id, exercise_name, result_type, plan_comment,
-                technique_video_id, load_plan
+                technique_video_id, load_plan, slot_id, slot_variant
             FROM sizylift.planned_exercise WHERE user_id = ? AND program_id = ? ORDER BY position, id
             """;
     private static final String SELECT_SETS = """
@@ -177,7 +179,9 @@ public class ProgramDataRepository {
                 .flatMap(block -> block.exercises().stream().map(exercise -> new Object[] {userId, exercise.id(),
                         programId, block.id(), exercise.position(), exercise.exerciseId(), exercise.exerciseName(),
                         exercise.resultType(), exercise.planComment(),
-                        exercise.techniqueVideoId(), exercise.loadPlan()}))
+                        exercise.techniqueVideoId(), exercise.loadPlan(),
+                        exercise.slot() == null ? null : exercise.slot().id(),
+                        exercise.slot() == null ? null : exercise.slot().variant()}))
                 .toList();
     }
 
@@ -238,7 +242,12 @@ public class ProgramDataRepository {
         return new Child<>(uuid(row, "planned_block_id"), new Exercise(id, row.getInt("position"),
                 uuid(row, "exercise_id"), row.getString("exercise_name"), row.getString("result_type"),
                 row.getString("plan_comment"), children(sets, id), uuid(row, "technique_video_id"),
-                row.getString("load_plan")));
+                row.getString("load_plan"), slot(row)));
+    }
+
+    private static Slot slot(ResultSet row) throws SQLException {
+        var id = uuid(row, "slot_id");
+        return id == null ? null : new Slot(id, integer(row, "slot_variant"));
     }
 
     private static Child<UUID, Set> set(ResultSet row, int rowNumber) throws SQLException {

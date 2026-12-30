@@ -17,6 +17,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.util.List;
@@ -83,6 +84,47 @@ class McpCoachApiTest extends CoachWorkspaceApiSupport {
         assertThat(summary.get("name").asString()).isNotBlank();
         assertThat(summary.at("/workouts").toString()).contains("Фронтальный присед");
         assertThat(error(coach, "athlete_summary", Map.of())).isTrue();
+    }
+
+    /** Упражнения одного места в разных неделях — одна строка, хотя порядок в тренировке у них разный. */
+    @Test
+    void alternatingExercisesShareOneRow() throws Exception {
+        var programId = UUID.randomUUID();
+        var slotId = UUID.randomUUID().toString();
+        var program = (ObjectNode) freshIds(fixture("program"));
+        var weeks = (ArrayNode) program.at("/cycles/0/weeks");
+        var next = (ObjectNode) freshIds(weeks.get(0).deepCopy());
+        next.put("number", 2).put("startDate", "2026-10-19").put("endDate", "2026-10-25").put("position", 1);
+        ((ObjectNode) next.at("/workouts/0")).put("workoutDate", "2026-10-21");
+        weeks.add(next);
+        var first = (ObjectNode) weeks.get(0).at("/workouts/0/blocks/0/exercises/0");
+        first.putObject("slot").put("id", slotId).put("variant", 0);
+        var blocks = (ArrayNode) next.at("/workouts/0/blocks");
+        var warmup = (ObjectNode) freshIds(blocks.get(0).deepCopy());
+        blocks.insert(0, warmup);
+        ((ObjectNode) blocks.get(1)).put("position", 1);
+        var second = (ObjectNode) blocks.get(1).at("/exercises/0");
+        second.put("exerciseId", "14000000-0000-4000-8000-000000000002").put("exerciseName", "Жим штанги лёжа");
+        second.putObject("slot").put("id", slotId).put("variant", 1);
+        push(athlete, item("program", programId, null, 0, 1, program));
+
+        var rows =
+                ok(coach, "program_table", Map.of("programId", programId, "athleteId", athleteId))
+                        .at("/days/0/rows");
+
+        assertThat(rows).hasSize(2);
+        assertThat(rows.at("/0/exercise").asString()).isEqualTo("Присед со штангой");
+        assertThat(rows.at("/0/cells").findValuesAsString("exercise")).containsExactly("Жим штанги лёжа");
+        assertThat(rows.at("/0/cells")).hasSize(2);
+        assertThat(rows.at("/1/cells")).hasSize(1);
+    }
+
+    /** Те же данные со своими id: копия недели или блока внутри одной программы. */
+    private static JsonNode freshIds(JsonNode node) {
+        if (node instanceof ObjectNode object && object.has("id"))
+            object.put("id", UUID.randomUUID().toString());
+        node.forEach(McpCoachApiTest::freshIds);
+        return node;
     }
 
     @Test

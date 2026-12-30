@@ -82,7 +82,8 @@ public record ProgramPayloadV1(
             @Size(max = LONG_TEXT) String planComment,
             @NotNull @Size(max = MAX_SETS_PER_EXERCISE) List<@NotNull @Valid Set> sets,
             UUID techniqueVideoId,
-            @Size(max = LOAD_PLAN) String loadPlan) {
+            @Size(max = LOAD_PLAN) String loadPlan,
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Valid Slot slot) {
 
         /**
          * Без {@code techniqueVideoId}. Само поле — необязательное видео техники тренера к упражнению
@@ -101,6 +102,20 @@ public record ProgramPayloadV1(
                         String planComment, List<Set> sets, UUID techniqueVideoId) {
             this(id, position, exerciseId, exerciseName, resultType, planComment, sets, techniqueVideoId, null);
         }
+
+        /** Без {@code slot}: упражнение одно на своём месте во всех неделях. */
+        public Exercise(UUID id, int position, UUID exerciseId, String exerciseName, String resultType,
+                        String planComment, List<Set> sets, UUID techniqueVideoId, String loadPlan) {
+            this(id, position, exerciseId, exerciseName, resultType, planComment, sets, techniqueVideoId, loadPlan,
+                    null);
+        }
+    }
+
+    /**
+     * Место упражнения в тренировочном дне (docs/exercise-slots.md): у упражнений разных недель, которые
+     * чередуются на одном месте, {@code id} общий, {@code variant} — номер упражнения на этом месте с нуля.
+     */
+    public record Slot(@NotNull UUID id, @NotNull @Min(0) @Max(MAX_SLOT_VARIANT) Integer variant) {
     }
 
     /**

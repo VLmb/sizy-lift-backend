@@ -31,6 +31,8 @@ public class CoachProgramCopies {
 
     static final String DRAFT = "draft";
     private static final String ID = "id";
+    /** Место упражнения общее у нескольких недель (docs/exercise-slots.md): это не строка со своим id. */
+    private static final String SLOT = "slot";
     private static final int SCHEMA_VERSION = 1;
     private static final long FIRST_VERSION = 1;
 
@@ -129,7 +131,9 @@ public class CoachProgramCopies {
             if (object.has(ID)) {
                 object.put(ID, UUID.randomUUID().toString());
             }
-            object.forEach(CoachProgramCopies::freshIds);
+            object.properties().stream()
+                    .filter(field -> !SLOT.equals(field.getKey()))
+                    .forEach(field -> freshIds(field.getValue()));
         } else if (node.isArray()) {
             node.forEach(CoachProgramCopies::freshIds);
         }
