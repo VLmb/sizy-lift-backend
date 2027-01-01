@@ -6,6 +6,8 @@ import java.util.UUID;
 
 import java.time.LocalDate;
 
+import com.sizylift.backend.coaching.dto.CoachProfileDtos.CoachProfileResponse;
+import com.sizylift.backend.coaching.dto.CoachProfileDtos.InviteProfileResponse;
 import com.sizylift.backend.coaching.service.CoachProgramCopies;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -22,13 +24,22 @@ public final class CoachingDtos {
     public record EnabledRequest(@NotNull Boolean enabled) {
     }
 
-    /** {@code coach} — связь, где вызывающий подопечный; {@code athletes} — где он тренер. Только активные. */
-    public record OverviewResponse(boolean coachEnabled, LinkResponse coach, List<LinkResponse> athletes) {
+    /**
+     * {@code coach} — связь, где вызывающий подопечный; {@code athletes} — где он тренер. Только активные.
+     * {@code profile} — свой профиль тренера; {@code null}, пока не заполнен.
+     */
+    public record OverviewResponse(boolean coachEnabled, LinkResponse coach, List<LinkResponse> athletes,
+                                   CoachProfileResponse profile) {
     }
 
-    /** {@code counterpartName} — имя второй стороны из её профиля, если профиль опубликован. */
+    /**
+     * {@code counterpartName} — имя второй стороны из её профиля, если профиль опубликован.
+     * {@code counterpartProfile} — профиль тренера, его видит подопечный; у связи с подопечным и у
+     * незаполненного профиля — {@code null}.
+     */
     public record LinkResponse(UUID id, UUID coachId, UUID athleteId, boolean healthAccess, Instant createdAt,
-                               Instant endedAt, String counterpartName) {
+                               Instant endedAt, String counterpartName,
+                               CoachProfileResponse counterpartProfile) {
     }
 
     /** Токен показывается один раз; ссылку {@code https://<домен>/invite/<token>} строит приложение. */
@@ -37,7 +48,8 @@ public final class CoachingDtos {
 
     /** Что подопечный видит до принятия: кто приглашает и какие данные увидит тренер. */
     public record InvitePreviewResponse(UUID coachId, String coachName, Instant expiresAt, List<String> coachSees,
-                                        List<String> coachSeesWithHealthAccess) {
+                                        List<String> coachSeesWithHealthAccess,
+                                        InviteProfileResponse coachProfile) {
     }
 
     /**
@@ -49,10 +61,12 @@ public final class CoachingDtos {
 
     /**
      * Страница приглашения до входа (CR-02): имя тренера, что он увидит, и состав привязанной программы
-     * ({@code null}, если её нет). Больше ничего: ни id тренера, ни срока, ни весов.
+     * ({@code null}, если её нет), фото и текст тренера о себе. Больше ничего: ни id тренера, ни срока, ни весов,
+     * ни контактов.
      */
     public record PublicInviteResponse(String coachName, List<String> coachSees,
-                                       List<String> coachSeesWithHealthAccess, CoachProgramCopies.Preview program) {
+                                       List<String> coachSeesWithHealthAccess, CoachProgramCopies.Preview program,
+                                       InviteProfileResponse coachProfile) {
     }
 
     public static final int NOTES_MAX = 4000;

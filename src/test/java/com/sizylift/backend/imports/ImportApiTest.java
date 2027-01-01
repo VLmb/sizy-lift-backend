@@ -118,8 +118,10 @@ class ImportApiTest extends CoachWorkspaceApiSupport {
             mvc.perform(options(parts[1]).header("Origin", "https://untrusted.invalid")
                             .header("Access-Control-Request-Method", parts[0]))
                     .andExpect(status().isForbidden());
-            // Страница приглашения открыта без входа (CR-02): неизвестный токен — 404, а не 401.
-            var open = route.equals("GET /api/v2/coaching/invites/00000000-0000-4000-8000-000000000001/public");
+            // Страница приглашения и фото тренера на ней открыты без входа (CR-02): неизвестный токен — 404, а не 401.
+            var invite = "GET /api/v2/coaching/invites/00000000-0000-4000-8000-000000000001";
+            var open = route.equals(invite + "/public")
+                    || route.equals(invite + "/photos/00000000-0000-4000-8000-000000000001");
             // Отзывы и события воронки отправляются без входа: запрос без тела отклоняется по типу, а не по токену.
             var publicPost = route.equals("POST /api/v1/feedback") || route.equals("POST /api/v2/funnel");
             // Справочник нормативов публичный (docs/standards.md).

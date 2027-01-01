@@ -17,6 +17,7 @@ import com.sizylift.backend.coaching.dto.CoachingDtos.InviteResponse;
 import com.sizylift.backend.coaching.dto.CoachingDtos.LinkResponse;
 import com.sizylift.backend.coaching.dto.CoachingDtos.OverviewResponse;
 import com.sizylift.backend.coaching.entity.CoachingLink;
+import com.sizylift.backend.coaching.service.CoachProfileService;
 import com.sizylift.backend.coaching.service.CoachingService;
 import com.sizylift.backend.identity.controller.AuthenticatedAccount;
 import jakarta.validation.Valid;
@@ -43,10 +44,13 @@ public class CoachingController {
 
     private final AuthenticatedAccount authenticatedAccount;
     private final CoachingService coaching;
+    private final CoachProfileService profiles;
 
-    public CoachingController(AuthenticatedAccount authenticatedAccount, CoachingService coaching) {
+    public CoachingController(AuthenticatedAccount authenticatedAccount, CoachingService coaching,
+                              CoachProfileService profiles) {
         this.authenticatedAccount = authenticatedAccount;
         this.coaching = coaching;
+        this.profiles = profiles;
     }
 
     @GetMapping
@@ -71,12 +75,16 @@ public class CoachingController {
         return new InviteResponse(invite.token(), invite.expiresAt());
     }
 
-    /** Без входа (CR-02): ссылка одноразовая и живёт 7 дней, ответ — только имя тренера, доступы и состав. */
+    /**
+     * Без входа (CR-02): ссылка одноразовая и живёт 7 дней, ответ — имя тренера, его фото и текст о себе, доступы и
+     * состав.
+     */
     @GetMapping(PUBLIC_INVITE_PATH)
     public PublicInviteResponse publicInvite(@PathVariable String token) {
         var invite = coaching.publicPreview(token);
         return new PublicInviteResponse(invite.coachName(), sorted(AccessPolicy.coachReadableTypes(false)),
-                sorted(AccessPolicy.coachReadableTypes(true)), invite.program());
+                sorted(AccessPolicy.coachReadableTypes(true)), invite.program(),
+                profiles.findForInvite(invite.coachId()).orElse(null));
     }
 
     @GetMapping("/links/{linkId}/card")
@@ -113,7 +121,8 @@ public class CoachingController {
         var invite = coaching.preview(token);
         return new InvitePreviewResponse(invite.coachId(), coaching.displayName(invite.coachId()),
                 invite.expiresAt(), sorted(AccessPolicy.coachReadableTypes(false)),
-                sorted(AccessPolicy.coachReadableTypes(true)));
+                sorted(AccessPolicy.coachReadableTypes(true)),
+                profiles.findForInvite(invite.coachId()).orElse(null));
     }
 
     @GetMapping("/invites")
@@ -162,13 +171,16 @@ public class CoachingController {
     private OverviewResponse overview(UUID userId, CoachingService.Overview overview) {
         return new OverviewResponse(overview.coachEnabled(),
                 overview.coach() == null ? null : link(userId, overview.coach()),
-                overview.athletes().stream().map(link -> link(userId, link)).toList());
+                overview.athletes().stream().map(link -> link(userId, link)).toList(),
+                profiles.find(userId).orElse(null));
     }
 
     private LinkResponse link(UUID userId, CoachingLink link) {
-        var counterpart = link.coachId().equals(userId) ? link.athleteId() : link.coachId();
+        var coach = link.coachId().equals(userId);
+        var counterpart = coach ? link.athleteId() : link.coachId();
         return new LinkResponse(link.id(), link.coachId(), link.athleteId(), link.healthAccess(), link.createdAt(),
-                link.endedAt(), coaching.displayName(counterpart));
+                link.endedAt(), coaching.displayName(counterpart),
+                coach || !link.active() ? null : profiles.find(counterpart).orElse(null));
     }
 
     private static List<String> sorted(Set<String> types) {

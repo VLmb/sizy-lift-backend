@@ -29,7 +29,8 @@ public class SecurityConfiguration {
 
     private static final String[] HEALTH_PATHS = {"/actuator/health", "/actuator/health/**"};
     /** Страница приглашения до входа (docs/coaching.md, «Приглашение до входа»). */
-    private static final String PUBLIC_INVITE = "/api/v2/coaching/invites/*/public";
+    private static final String[] PUBLIC_INVITE = {"/api/v2/coaching/invites/*/public",
+            "/api/v2/coaching/invites/*/photos/*"};
 
     /** Фото тренировок — только у дневника на устройстве: приложение и PWA; сайт их не показывает. */
     private static final Set<String> PHOTO_CLIENTS = Set.of("sizylift-mobile", "sizylift-pwa");
