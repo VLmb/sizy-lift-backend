@@ -124,7 +124,7 @@ public class CoachingService {
         var invite = preview(token);
         var program = invite.programId() == null ? null
                 : programs.own(invite.coachId(), invite.programId()).map(programs::preview).orElse(null);
-        return new PublicInvite(displayName(invite.coachId()), program);
+        return new PublicInvite(invite.coachId(), displayName(invite.coachId()), program);
     }
 
     /** Создаёт связь и засевает ленту тренера всем, что он видит у подопечного. */
@@ -317,7 +317,7 @@ public class CoachingService {
     public record Overview(boolean coachEnabled, CoachingLink coach, List<CoachingLink> athletes) {
     }
 
-    /** Публичный ответ приглашения: ничего, кроме имени тренера и состава программы. */
-    public record PublicInvite(String coachName, CoachProgramCopies.Preview program) {
+    /** Страница приглашения до входа; {@code coachId} наружу не отдаётся. */
+    public record PublicInvite(UUID coachId, String coachName, CoachProgramCopies.Preview program) {
     }
 }

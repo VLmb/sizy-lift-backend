@@ -32,6 +32,8 @@ class SecurityBoundaryApiTest extends PostgresIntegrationTest {
 
     /** Открытые маршруты API: страница приглашения до входа (docs/coaching.md, CR-02)… */
     static final String PUBLIC_INVITE = "GET /api/v2/coaching/invites/{token}/public";
+    /** Фото пригласившего тренера: то же приглашение, тот же одноразовый токен. */
+    private static final String PUBLIC_INVITE_PHOTO = "GET /api/v2/coaching/invites/{token}/photos/{photoId}";
     /** …и отзыв о Sizy: его можно оставить и без входа (FeedbackController, SecurityConfiguration). */
     static final String PUBLIC_FEEDBACK = "POST /api/v1/feedback";
     /** …и справочник нормативов (docs/standards.md): отдаётся всем, без сессии и куки. */
@@ -46,7 +48,7 @@ class SecurityBoundaryApiTest extends PostgresIntegrationTest {
                 for (var method : mapping.getMethodsCondition().getMethods()) {
                     var concrete = path.replaceAll("\\{[^}]+}", UUID.randomUUID().toString());
                     var route = method.name() + " " + path;
-                    var open = PUBLIC_INVITE.equals(route);
+                    var open = PUBLIC_INVITE.equals(route) || PUBLIC_INVITE_PHOTO.equals(route);
                     // Анонимный POST проходит без токена и сразу проверяет тело: пустой — 400, без сессии и куки.
                     var publicPost = PUBLIC_FEEDBACK.equals(route) || "POST /api/v2/funnel".equals(route);
                     var standards = PUBLIC_STANDARDS.equals(route);
